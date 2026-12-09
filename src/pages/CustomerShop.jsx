@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency } from '../lib/format';
 import { useAuth } from '../lib/auth';
-import { cartKeyFor, revalidateCart } from '../lib/cart';
+import { cartKeyFor, revalidateCart, withCatalogueImages } from '../lib/cart';
 import { useStoredCart } from '../lib/useStoredCart';
 import {
   CATEGORY_ORDER,
@@ -246,6 +246,11 @@ export default function CustomerShop({ onStaffAccess }) {
   const removeCartItem = useCallback((cartKey) => {
     setCart((current) => current.filter((item) => item.cartKey !== cartKey));
   }, []);
+
+  // The bag keeps a photo reference, but the catalogue row is the truth: a
+  // photo picked from the computer is a long data URL that the bag does not
+  // always store. The bag therefore draws the catalogue photo when it is here.
+  const cartLines = useMemo(() => withCatalogueImages(cart, products), [cart, products]);
 
   const subtotal = cart.reduce((total, item) => total + Number(item.price) * item.quantity, 0);
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
@@ -492,7 +497,7 @@ export default function CustomerShop({ onStaffAccess }) {
       <CartDrawer
         open={cartOpen}
         onClose={() => setCartOpen(false)}
-        cart={cart}
+        cart={cartLines}
         subtotal={subtotal}
         onQuantityChange={changeCartQuantity}
         onRemove={removeCartItem}

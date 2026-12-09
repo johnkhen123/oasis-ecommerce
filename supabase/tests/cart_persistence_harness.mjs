@@ -54,12 +54,14 @@ const {
   adoptCart,
   cartKeyFor,
   cartStorageKey,
+  cleanImageUrl,
   clearCart,
   mergeCarts,
   normalizeCartItems,
   readCart,
   revalidateCart,
   sanitizeCartItem,
+  withCatalogueImages,
   writeCart
 } = await import('../../src/lib/cart.js');
 
@@ -427,6 +429,113 @@ test('a line the saved stock shows as sold out is not merged in', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Product photos
+// ---------------------------------------------------------------------------
+// The catalogue stores a photo either as a link or, for a file picked from the
+// computer, as a base64 data URL. The bag must keep both.
+const LONG_DATA_URL = `data:image/jpeg;base64,${'A'.repeat(5000)}`;
+
+test('a link photo is kept in the bag', () => {
+  const stored = sanitizeCartItem(line({ image_url: 'https://example.com/linen.jpg' }));
+  assert.equal(stored.image_url, 'https://example.com/linen.jpg');
+});
+
+test('a photo picked from the computer is kept, not cut at 1000 characters', () => {
+  const stored = sanitizeCartItem(line({ image_url: LONG_DATA_URL }));
+  assert.equal(stored.image_url, LONG_DATA_URL);
+  assert.ok(stored.image_url.length > 1000);
+});
+
+test('a site path photo is kept', () => {
+  assert.equal(sanitizeCartItem(line({ image_url: '/images/hero.jpg' })).image_url, '/images/hero.jpg');
+});
+
+test('an unsafe or empty photo becomes an empty value', () => {
+  assert.equal(cleanImageUrl('javascript:alert(1)'), '');
+  assert.equal(cleanImageUrl('data:text/html;base64,PHNjcmlwdD4='), '');
+  assert.equal(cleanImageUrl('not a url'), '');
+  assert.equal(cleanImageUrl('   '), '');
+  assert.equal(cleanImageUrl(null), '');
+  assert.equal(sanitizeCartItem(line({ image_url: 'javascript:alert(1)' })).image_url, '');
+});
+
+test('one oversized photo data URL is not stored', () => {
+  const huge = `data:image/jpeg;base64,${'A'.repeat(210000)}`;
+  assert.equal(cleanImageUrl(huge), '');
+});
+
+test('a link photo is still there after a refresh', () => {
+  reset();
+  writeCart(null, [line({ image_url: 'https://example.com/linen.jpg' })]);
+  assert.equal(readCart(null)[0].image_url, 'https://example.com/linen.jpg');
+});
+
+test('a file photo is still there after a refresh', () => {
+  reset();
+  writeCart(null, [line({ image_url: LONG_DATA_URL })]);
+  assert.equal(readCart(null)[0].image_url, LONG_DATA_URL);
+});
+
+test('a guest photo follows the bag into the account and back; photos survive a merge', () => {
+  reset();
+  writeCart(ACCOUNT_A, [line({ id: 8, name: 'Silk Dress', price: 3490, image_url: 'https://example.com/silk.jpg' })]);
+  writeCart(null, [line({ image_url: LONG_DATA_URL })]);
+
+  const adopted = adoptCart(null, ACCOUNT_A, readCart(null));
+  assert.equal(adopted.find((item) => item.id === 7).image_url, LONG_DATA_URL);
+  assert.equal(adopted.find((item) => item.id === 8).image_url, 'https://example.com/silk.jpg');
+
+  const signedOut = adoptCart(ACCOUNT_A, null, readCart(ACCOUNT_A));
+  assert.deepEqual(signedOut, []);
+  writeCart(null, [line({ image_url: LONG_DATA_URL })]);
+  assert.equal(readCart(null)[0].image_url, LONG_DATA_URL);
+});
+
+test('a full storage drops the photos, not the bag', () => {
+  const original = globalThis.window.localStorage;
+  const kept = new MemoryStorage();
+  globalThis.window.localStorage = {
+    getItem: (key) => kept.getItem(key),
+    removeItem: (key) => kept.removeItem(key),
+    setItem(key, value) {
+      if (value.includes('data:image')) throw new Error('quota exceeded');
+      kept.setItem(key, value);
+    }
+  };
+
+  try {
+    writeCart(null, [line({ image_url: LONG_DATA_URL })]);
+    const restored = readCart(null);
+    assert.equal(restored.length, 1);
+    assert.equal(restored[0].id, 7);
+    assert.equal(restored[0].image_url, '');
+  } finally {
+    globalThis.window.localStorage = original;
+  }
+});
+
+test('the drawer photo comes from the current catalogue row', () => {
+  const lines = withCatalogueImages(
+    [line({ image_url: '' }), line({ id: 8, name: 'Silk Dress', price: 3490, image_url: 'https://example.com/old.jpg' })],
+    [productRow({ image_url: 'https://example.com/new.jpg' })]
+  );
+
+  assert.equal(lines[0].image_url, 'https://example.com/new.jpg');
+  // No catalogue row: the saved photo stays as the fallback.
+  assert.equal(lines[1].image_url, 'https://example.com/old.jpg');
+});
+
+test('a saved photo is used before the catalogue arrives', () => {
+  const lines = withCatalogueImages([line({ image_url: LONG_DATA_URL })], []);
+  assert.equal(lines[0].image_url, LONG_DATA_URL);
+});
+
+test('a product without a photo keeps the placeholder branch empty', () => {
+  const lines = withCatalogueImages([line({ image_url: '' })], [productRow({ image_url: null })]);
+  assert.equal(lines[0].image_url, '');
+});
+
+// ---------------------------------------------------------------------------
 // Checkout revalidation
 // ---------------------------------------------------------------------------
 test('a bag that still matches the catalogue passes unchanged', () => {
@@ -492,6 +601,14 @@ test('fresh stock and image values replace the saved snapshot', () => {
 
   assert.equal(items[0].stock, 3);
   assert.equal(items[0].image_url, 'https://example.com/new.jpg');
+});
+
+test('revalidation keeps a file photo and rejects an unsafe one', () => {
+  const withFile = revalidateCart([line({ image_url: '' })], [productRow({ image_url: LONG_DATA_URL })]);
+  assert.equal(withFile.items[0].image_url, LONG_DATA_URL);
+
+  const unsafe = revalidateCart([line({ image_url: 'https://example.com/old.jpg' })], [productRow({ image_url: 'javascript:alert(1)' })]);
+  assert.equal(unsafe.items[0].image_url, 'https://example.com/old.jpg');
 });
 
 test('catalogue rows without per-size stock fall back to the total stock', () => {

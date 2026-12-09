@@ -13,6 +13,10 @@ import { productSizes, sizeStockFor } from './storefront.js';
 const GUEST_KEY = 'oasis.cart.guest.v1';
 const CUSTOMER_PREFIX = 'oasis.cart.customer.';
 const MAX_QUANTITY = 99;
+// A link photo is short. A photo picked from the computer is stored in the
+// catalogue as a base64 data URL, which is much longer, so it gets its own cap.
+const MAX_IMAGE_URL_LENGTH = 1000;
+const MAX_IMAGE_DATA_LENGTH = 200000;
 
 /** Storage key for a shopper. `null` (no account) uses the guest key. */
 export function cartStorageKey(userId) {
@@ -26,6 +30,28 @@ export function cartKeyFor(id, color, size) {
 
 function text(value, maxLength) {
   return typeof value === 'string' ? value.slice(0, maxLength) : '';
+}
+
+/**
+ * A value that is safe to put in an <img src>. Links, site paths and catalogue
+ * photo data URLs pass; anything else (empty, javascript:, data:text/html,
+ * broken text) becomes ''. A data URL above the cap is dropped, so one huge
+ * photo cannot fill the browser storage on its own.
+ */
+export function cleanImageUrl(value) {
+  if (typeof value !== 'string') return '';
+
+  const url = value.trim();
+  if (!url) return '';
+
+  if (/^https?:\/\//i.test(url)) return url.length <= MAX_IMAGE_URL_LENGTH ? url : '';
+  if (/^\/\//.test(url)) return url.length <= MAX_IMAGE_URL_LENGTH ? url : '';
+  if (/^\/(?!\/)/.test(url)) return url.length <= MAX_IMAGE_URL_LENGTH ? url : '';
+  if (/^data:image\/(png|jpe?g|webp|gif|avif);base64,/i.test(url)) {
+    return url.length <= MAX_IMAGE_DATA_LENGTH ? url : '';
+  }
+
+  return '';
 }
 
 function cleanSizeStocks(value) {
@@ -60,7 +86,6 @@ export function sanitizeCartItem(raw) {
   const quantity = Math.min(MAX_QUANTITY, Math.max(1, Math.trunc(Number(raw.quantity)) || 1));
   const selectedColor = text(raw.selectedColor, 60);
   const selectedSize = text(raw.selectedSize, 60);
-  const imageUrl = text(raw.image_url, 1000);
 
   return {
     id,
@@ -71,7 +96,7 @@ export function sanitizeCartItem(raw) {
     price,
     stock: Math.max(0, Math.trunc(Number(raw.stock)) || 0),
     size_stocks: cleanSizeStocks(raw.size_stocks),
-    image_url: /^https?:\/\//i.test(imageUrl) ? imageUrl : '',
+    image_url: cleanImageUrl(raw.image_url),
     status: text(raw.status, 40),
     cartKey: cartKeyFor(id, selectedColor, selectedSize),
     selectedColor,
@@ -133,15 +158,47 @@ export function writeCart(userId = null, items = []) {
   if (!store) return [];
 
   const normalized = normalizeCartItems(items);
+  const key = cartStorageKey(userId);
+
+  const save = (list) => {
+    if (list.length === 0) store.removeItem(key);
+    else store.setItem(key, JSON.stringify(list));
+  };
 
   try {
-    if (normalized.length === 0) store.removeItem(cartStorageKey(userId));
-    else store.setItem(cartStorageKey(userId), JSON.stringify(normalized));
+    save(normalized);
   } catch {
-    // Private browsing or a full quota: the bag still works for this visit.
+    // A full quota is usually caused by photo data. Keep the bag and drop only
+    // the saved photos; the shop shows the current photo from the catalogue.
+    try {
+      save(normalized.map((item) => ({ ...item, image_url: '' })));
+    } catch {
+      // Private browsing: the bag still works for this visit.
+    }
   }
 
   return normalized;
+}
+
+/**
+ * Lines with the photo the catalogue shows now. A saved photo can be missing,
+ * old, or left out to save space, so the live catalogue row wins. The saved
+ * value is the fallback for a bag drawn before the catalogue has loaded.
+ */
+export function withCatalogueImages(items, products) {
+  const byId = new Map();
+  (Array.isArray(products) ? products : []).forEach((product) => {
+    const id = Number(product?.id);
+    if (Number.isInteger(id)) byId.set(id, product);
+  });
+
+  return (Array.isArray(items) ? items : []).map((item) => {
+    const live = cleanImageUrl(byId.get(Number(item?.id))?.image_url);
+    const saved = cleanImageUrl(item?.image_url);
+    const image_url = live || saved;
+
+    return image_url === item?.image_url ? item : { ...item, image_url };
+  });
 }
 
 export function clearCart(userId = null) {
@@ -279,7 +336,7 @@ export function revalidateCart(items, products) {
       price: Number.isFinite(currentPrice) ? currentPrice : item.price,
       stock: Math.max(0, Math.trunc(Number(product.stock)) || 0),
       size_stocks: product.size_stocks ?? item.size_stocks ?? null,
-      image_url: typeof product.image_url === 'string' ? product.image_url : item.image_url,
+      image_url: cleanImageUrl(product.image_url) || cleanImageUrl(item.image_url),
       status: typeof product.status === 'string' ? product.status : item.status,
       cartKey: item.cartKey || cartKeyFor(product.id, item.selectedColor, item.selectedSize),
       quantity

@@ -1,7 +1,32 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { formatCurrency } from '../../lib/format';
 import { CheckIcon, CloseIcon, MinusIcon, PlusIcon } from './icons';
 import { BUTTON, FIELD, LABEL } from './styles';
+
+/** The bag photo, with the house placeholder when there is no usable image. */
+function CartThumb({ src, alt }) {
+  // The value that failed, so a new photo on the same line is tried again.
+  const [failedSrc, setFailedSrc] = useState('');
+  const failed = Boolean(src) && failedSrc === src;
+
+  if (!src || failed) {
+    return (
+      <div className="flex h-full w-full items-center justify-center">
+        <span className="font-display text-xs tracking-[0.16em] text-sand-deep">OASIS</span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      onError={() => setFailedSrc(src)}
+      className="h-full w-full object-cover"
+    />
+  );
+}
 
 const PAYMENT_METHODS = [
   { value: 'COD', title: 'Cash on delivery', copy: 'Pay when your parcel arrives' },
@@ -106,13 +131,7 @@ export default function CartDrawer({
                 {cart.map((item) => (
                   <li key={item.cartKey} className="flex gap-4 py-5 first:pt-0">
                     <div className="h-28 w-22 shrink-0 overflow-hidden rounded-sm bg-cream-deep">
-                      {item.image_url ? (
-                        <img src={item.image_url} alt={item.name} className="h-full w-full object-cover" />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center">
-                          <span className="font-display text-xs tracking-[0.16em] text-sand-deep">OASIS</span>
-                        </div>
-                      )}
+                      <CartThumb src={item.image_url} alt={item.name} />
                     </div>
 
                     <div className="flex min-w-0 flex-1 flex-col">
