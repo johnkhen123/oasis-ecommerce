@@ -1,0 +1,525 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { supabase } from '../supabaseClient';
+import {
+  Modal,
+  ErrorBanner,
+  EmptyState,
+  PageHeader,
+  SegmentedControl,
+  SearchField,
+  Paginator,
+  toolbarClass,
+  buttonClass,
+  microButton,
+  inputClass,
+  labelClass,
+  tableClass,
+  theadClass,
+  thClass,
+  tdClass,
+  trClass,
+  TableSkeleton
+} from '../components/ui';
+import { formatCurrency, formatDate } from '../lib/format';
+
+const EMPTY_FORM = {
+  supplier_name: '',
+  contact_person: '',
+  email: '',
+  phone: '',
+  address: '',
+  notes: ''
+};
+
+export default function Suppliers() {
+  const [suppliers, setSuppliers] = useState([]);
+  const [orgId, setOrgId] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingSupplier, setEditingSupplier] = useState(null);
+  const [viewingSupplier, setViewingSupplier] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [formData, setFormData] = useState(EMPTY_FORM);
+  const [busyId, setBusyId] = useState(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+
+  const fetchSuppliers = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
+
+    const { data, error } = await supabase
+      .from('suppliers')
+      .select('*')
+      .order('supplier_id', { ascending: false });
+
+    if (error) {
+      console.error('Could not load suppliers:', error.message);
+      setLoadError(error.message);
+      setSuppliers([]);
+    } else {
+      setSuppliers(data || []);
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    fetchSuppliers();
+    // suppliers.org_id gets its default from migration 0005, which is not applied
+    // yet, so a new supplier must carry the organization explicitly.
+    supabase
+      .from('organizations')
+      .select('id')
+      .limit(1)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (error) console.warn('Could not read the organization id:', error.message);
+        setOrgId(data?.id ?? null);
+      });
+  }, [fetchSuppliers]);
+
+  const activeCount = useMemo(() => suppliers.filter((s) => !s.archived_at).length, [suppliers]);
+  const archivedCount = suppliers.length - activeCount;
+
+  const openModal = (supplier = null) => {
+    setSaveError('');
+    if (supplier) {
+      setEditingSupplier(supplier);
+      setFormData({
+        supplier_name: supplier.supplier_name || '',
+        contact_person: supplier.contact_person || '',
+        email: supplier.email || '',
+        phone: supplier.phone || '',
+        address: supplier.address || '',
+        notes: supplier.notes || ''
+      });
+    } else {
+      setEditingSupplier(null);
+      setFormData(EMPTY_FORM);
+    }
+    setIsModalOpen(true);
+  };
+
+  const handleSaveSupplier = async (event) => {
+    event.preventDefault();
+    setSaveError('');
+
+    const payload = {
+      supplier_name: formData.supplier_name.trim(),
+      contact_person: formData.contact_person.trim() || null,
+      email: formData.email.trim() || null,
+      phone: formData.phone.trim() || null,
+      address: formData.address.trim() || null,
+      notes: formData.notes.trim() || null
+    };
+
+    if (!editingSupplier && orgId) payload.org_id = orgId;
+
+    setSaving(true);
+    const { error } = editingSupplier
+      ? await supabase.from('suppliers').update(payload).eq('supplier_id', editingSupplier.supplier_id)
+      : await supabase.from('suppliers').insert([payload]);
+    setSaving(false);
+
+    if (error) {
+      setSaveError(error.message);
+      return;
+    }
+
+    setIsModalOpen(false);
+    setEditingSupplier(null);
+    fetchSuppliers();
+  };
+
+  const handleArchiveToggle = async (supplier) => {
+    const archiving = !supplier.archived_at;
+    const confirmed = window.confirm(
+      archiving
+        ? `Archive "${supplier.supplier_name}"? The supplier and its product links are kept and it can be restored.`
+        : `Restore "${supplier.supplier_name}" to the active supplier list?`
+    );
+    if (!confirmed) return;
+
+    setBusyId(supplier.supplier_id);
+    const { error } = await supabase.rpc('set_supplier_archived', {
+      p_supplier_id: supplier.supplier_id,
+      p_archived: archiving
+    });
+    setBusyId(null);
+
+    if (error) {
+      window.alert(`Could not ${archiving ? 'archive' : 'restore'} the supplier: ` + error.message);
+      return;
+    }
+    fetchSuppliers();
+  };
+
+  const filteredSuppliers = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    return suppliers.filter((supplier) => {
+      if (showArchived ? !supplier.archived_at : supplier.archived_at) return false;
+      if (term === '') return true;
+      return [supplier.supplier_name, supplier.contact_person, supplier.email, supplier.phone]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(term));
+    });
+  }, [suppliers, searchTerm, showArchived]);
+
+  const pageCount = Math.max(1, Math.ceil(filteredSuppliers.length / pageSize));
+  const safePage = Math.min(Math.max(1, page), pageCount);
+  const pageSuppliers = filteredSuppliers.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Merchandising"
+        title="Suppliers"
+        description="Suppliers of the Oasis Clothing organization. Archiving never deletes a record."
+        actions={
+          <button type="button" onClick={() => openModal(null)} className={buttonClass.primary}>
+            + Add supplier
+          </button>
+        }
+      />
+
+      <div className={toolbarClass}>
+        <SearchField
+          value={searchTerm}
+          onChange={(event) => {
+            setSearchTerm(event.target.value);
+            setPage(1);
+          }}
+          placeholder="Search supplier, contact person, email or phone…"
+          label="Search suppliers"
+        />
+        <SegmentedControl
+          options={[
+            { id: 'active', label: `Active (${activeCount})` },
+            { id: 'archived', label: `Archived (${archivedCount})` }
+          ]}
+          value={showArchived ? 'archived' : 'active'}
+          onChange={(next) => {
+            setShowArchived(next === 'archived');
+            setPage(1);
+          }}
+          ariaLabel="Supplier status"
+        />
+      </div>
+
+      {loadError && <ErrorBanner message={`Could not load suppliers: ${loadError}`} onRetry={fetchSuppliers} />}
+
+      <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+        <div>
+          <table className={tableClass}>
+            <thead className={theadClass}>
+              <tr>
+                <th className={thClass}>Supplier</th>
+                <th className={`${thClass} hidden md:table-cell`}>Contact</th>
+                <th className={`${thClass} hidden lg:table-cell`}>Email &amp; phone</th>
+                <th className={`${thClass} hidden xl:table-cell`}>Address</th>
+                <th className={`${thClass} text-right`}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <TableSkeleton rows={5} columns={5} />
+              ) : pageSuppliers.length > 0 ? (
+                pageSuppliers.map((supplier) => (
+                  <tr key={supplier.supplier_id} className={trClass}>
+                    <td className={tdClass}>
+                      <div className="text-[13px] font-medium text-ink">{supplier.supplier_name}</div>
+                      <div className="mt-0.5 text-[11px] text-muted">
+                        SUP-{String(supplier.supplier_id).padStart(4, '0')}
+                      </div>
+                    </td>
+                    <td className={`${tdClass} hidden text-[13px] text-ink/80 md:table-cell`}>{supplier.contact_person || '—'}</td>
+                    <td className={`${tdClass} hidden text-xs text-muted lg:table-cell`}>
+                      <div>{supplier.email || '—'}</div>
+                      <div>{supplier.phone || '—'}</div>
+                    </td>
+                    <td className={`${tdClass} hidden max-w-xs truncate text-xs text-muted xl:table-cell`}>{supplier.address || '—'}</td>
+                    <td className={`${tdClass} text-right`}>
+                      <div className="flex flex-col items-end gap-1 sm:flex-row sm:flex-wrap sm:justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setViewingSupplier(supplier)}
+                          className={microButton.neutral}
+                        >
+                          View
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openModal(supplier)}
+                          className={microButton.accent}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === supplier.supplier_id}
+                          onClick={() => handleArchiveToggle(supplier)}
+                          className={`${supplier.archived_at ? microButton.positive : microButton.warning} disabled:opacity-50`}
+                        >
+                          {supplier.archived_at ? 'Restore' : 'Archive'}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="5" className="p-0">
+                    <EmptyState
+                      icon="truck"
+                      title={showArchived ? 'No archived suppliers' : suppliers.length === 0 ? 'No suppliers yet' : 'No suppliers match this search'}
+                      description={
+                        showArchived
+                          ? 'Archived suppliers stay here and can be restored.'
+                          : suppliers.length === 0
+                            ? 'Add the clothing manufacturers and distributors you buy from.'
+                            : 'Try a different search term.'
+                      }
+                    />
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <Paginator
+          page={safePage}
+          pageSize={pageSize}
+          total={filteredSuppliers.length}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          itemLabel="suppliers"
+        />
+      </div>
+
+      {isModalOpen && (
+        <Modal
+          title={editingSupplier ? 'Edit supplier' : 'Add supplier'}
+          onClose={() => setIsModalOpen(false)}
+          footer={
+            <>
+              <button
+                type="button"
+                className={buttonClass.secondary}
+                onClick={() => setIsModalOpen(false)}
+                disabled={saving}
+              >
+                Cancel
+              </button>
+              <button type="submit" form="supplier-form" className={buttonClass.primary} disabled={saving}>
+                {saving ? 'Saving…' : editingSupplier ? 'Save changes' : 'Add supplier'}
+              </button>
+            </>
+          }
+        >
+          <form id="supplier-form" onSubmit={handleSaveSupplier} className="space-y-4">
+            {saveError && (
+              <p className="rounded-xl border border-clay/20 bg-clay-soft px-3.5 py-2.5 text-xs text-clay">{saveError}</p>
+            )}
+
+            <div>
+              <label className={labelClass} htmlFor="supplier-name">Supplier / company name</label>
+              <input
+                id="supplier-name"
+                type="text"
+                required
+                value={formData.supplier_name}
+                onChange={(event) => setFormData({ ...formData, supplier_name: event.target.value })}
+                placeholder="e.g. Manila Textile Corp."
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label className={labelClass} htmlFor="supplier-contact">Contact person</label>
+              <input
+                id="supplier-contact"
+                type="text"
+                value={formData.contact_person}
+                onChange={(event) => setFormData({ ...formData, contact_person: event.target.value })}
+                placeholder="e.g. Maria Santos"
+                className={inputClass}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className={labelClass} htmlFor="supplier-email">Email</label>
+                <input
+                  id="supplier-email"
+                  type="email"
+                  value={formData.email}
+                  onChange={(event) => setFormData({ ...formData, email: event.target.value })}
+                  placeholder="supplier@email.com"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass} htmlFor="supplier-phone">Phone</label>
+                <input
+                  id="supplier-phone"
+                  type="text"
+                  value={formData.phone}
+                  onChange={(event) => setFormData({ ...formData, phone: event.target.value })}
+                  placeholder="09123456789"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={labelClass} htmlFor="supplier-address">Address</label>
+              <textarea
+                id="supplier-address"
+                rows="2"
+                value={formData.address}
+                onChange={(event) => setFormData({ ...formData, address: event.target.value })}
+                placeholder="Street, City, Province"
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label className={labelClass} htmlFor="supplier-notes">Internal notes</label>
+              <textarea
+                id="supplier-notes"
+                rows="2"
+                value={formData.notes}
+                onChange={(event) => setFormData({ ...formData, notes: event.target.value })}
+                placeholder="Lead time, minimum order quantity, payment terms…"
+                className={inputClass}
+              />
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {viewingSupplier && (
+        <SupplierDetails
+          supplier={viewingSupplier}
+          onClose={() => setViewingSupplier(null)}
+          onEdit={() => {
+            const supplier = viewingSupplier;
+            setViewingSupplier(null);
+            openModal(supplier);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function SupplierDetails({ supplier, onClose, onEdit }) {
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    supabase
+      .from('products')
+      .select('id, name, category, price, stock, archived_at')
+      .eq('supplier_id', supplier.supplier_id)
+      .order('name')
+      .then(({ data, error: productError }) => {
+        if (!active) return;
+        if (productError) setError(productError.message);
+        else setProducts(data || []);
+        setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [supplier.supplier_id]);
+
+  return (
+    <Modal
+      title={supplier.supplier_name}
+      subtitle={`SUP-${String(supplier.supplier_id).padStart(4, '0')}${supplier.archived_at ? ' · archived' : ' · active'}`}
+      onClose={onClose}
+      size="lg"
+      footer={
+        <>
+          <button type="button" className={buttonClass.secondary} onClick={onClose}>
+            Close
+          </button>
+          <button type="button" className={buttonClass.primary} onClick={onEdit}>
+            Edit supplier
+          </button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="space-y-1 text-sm">
+          <Row label="Contact person" value={supplier.contact_person || '—'} />
+          <Row label="Email" value={supplier.email || '—'} />
+          <Row label="Phone" value={supplier.phone || '—'} />
+          <Row label="Address" value={supplier.address || '—'} />
+          <Row label="Added" value={formatDate(supplier.created_at)} />
+        </div>
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Internal notes</p>
+          <p className="mt-1.5 whitespace-pre-line rounded-xl border border-line-soft bg-cream/60 p-3 text-xs leading-relaxed text-muted">
+            {supplier.notes || 'No notes recorded.'}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-5">
+        <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+          Supplied products ({products.length})
+        </p>
+
+        {loading ? (
+          <p className="text-xs text-muted">Loading supplied products…</p>
+        ) : error ? (
+          <p className="text-xs text-clay">Could not load products: {error}</p>
+        ) : products.length === 0 ? (
+          <p className="rounded-xl border border-line-soft bg-cream/60 px-3 py-3 text-xs text-muted">
+            No products are linked to this supplier yet. Link one from the product form.
+          </p>
+        ) : (
+          <ul className="divide-y divide-line-soft overflow-hidden rounded-xl border border-line">
+            {products.map((product) => (
+              <li key={product.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-medium text-ink">{product.name}</p>
+                  <p className="mt-0.5 text-[11px] text-muted">
+                    {product.category || 'Uncategorised'}
+                    {product.archived_at ? ' · archived' : ''}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-4">
+                  <span className="text-muted">{product.stock} pcs</span>
+                  <span className="font-medium text-ink">{formatCurrency(product.price)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function Row({ label, value }) {
+  return (
+    <div className="flex justify-between gap-4 border-b border-line-soft py-1.5 last:border-0">
+      <span className="text-xs text-muted">{label}</span>
+      <span className="max-w-[60%] break-words text-right font-medium text-ink">{value}</span>
+    </div>
+  );
+}

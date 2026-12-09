@@ -1,0 +1,35 @@
+{
+  "name": "oasis",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "test": "node supabase/tests/ui_logic_harness.mjs && node supabase/tests/admin_logic_harness.mjs && node supabase/tests/migration_harness.mjs && node supabase/tests/product_reviews_harness.mjs",
+    "test:ui": "node supabase/tests/ui_logic_harness.mjs",
+    "test:admin": "node supabase/tests/admin_logic_harness.mjs",
+    "test:db": "node supabase/tests/migration_harness.mjs",
+    "test:reviews": "node supabase/tests/product_reviews_harness.mjs",
+    "test:avatar-exposure": "node supabase/tests/avatar_exposure_check.mjs",
+    "test:avatar-policy": "node supabase/tests/avatar_policy_harness.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.4",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "autoprefixer": "^10.6.2",
+    "oxlint": "^1.89.0",
+    "postcss": "^8.5.32",
+    "tailwindcss": "^4.3.4",
+    "vite": "^8.3.5"
+  }
+}

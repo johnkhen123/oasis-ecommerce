@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+/* OASIS HOUSE palette and type. The storefront reads these tokens through
+   Tailwind utilities (bg-cream, text-forest, font-display) so every section
+   shares one warm, restrained scheme. */
+@theme {
+  --color-cream: #faf7f0;
+  --color-cream-deep: #f1e9dc;
+  --color-sand: #e2d6c2;
+  --color-sand-deep: #cbb99c;
+  --color-sage: #a9b89b;
+  --color-sage-soft: #d8dfcd;
+  --color-forest: #2d4234;
+  --color-forest-deep: #1d2c22;
+  --color-ink: #2b2b24;
+  --color-muted: #74746a;
+
+  /* Admin surfaces: the same warm palette as the storefront, expressed as
+     hairlines, soft fills and one restrained accent per state. */
+  --color-line: #e5ddcd;
+  --color-line-soft: #f0ebe0;
+  --color-forest-soft: #e9efe6;
+  --color-clay: #9a5140;
+  --color-clay-soft: #f8ece7;
+  --color-ochre: #8d6c35;
+  --color-ochre-soft: #f8f1e1;
+
+  --font-display: "Cormorant Garamond", ui-serif, Georgia, "Times New Roman", serif;
+  --font-sans: "Jost", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --shadow-card: 0 1px 2px rgba(29, 44, 34, 0.04), 0 10px 30px -26px rgba(29, 44, 34, 0.35);
+  --shadow-float: 0 24px 64px -32px rgba(29, 44, 34, 0.45);
+}
+
+html {
+  /* Paint the canvas with the store palette so overscroll never reveals white. */
+  background-color: var(--color-cream);
+  -webkit-font-smoothing: antialiased;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-cream);
+  color: var(--color-ink);
+}
+
+/* The admin shell owns the only page scrollbar. A slim, sand-toned thumb keeps
+   it quiet against cream and avoids the doubled-scrollbar look. */
+.admin-scroll {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-sand) transparent;
+}
+
+.admin-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.admin-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--color-sand);
+  border-radius: 9999px;
+  border: 3px solid var(--color-cream);
+}
+
+.admin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* One visible focus treatment for every admin control. */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-forest);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--color-sage-soft);
+  color: var(--color-forest-deep);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Print only the receipt area, never the surrounding admin chrome. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+
+  .print-area {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}
