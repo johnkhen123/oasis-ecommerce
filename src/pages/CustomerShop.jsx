@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency } from '../lib/format';
+import { useAuth } from '../lib/auth';
+import { cartKeyFor, revalidateCart } from '../lib/cart';
+import { useStoredCart } from '../lib/useStoredCart';
 import {
   CATEGORY_ORDER,
   productCategories,
@@ -41,8 +44,12 @@ export default function CustomerShop({ onStaffAccess }) {
   const [view, setView] = useState('home');
   const [filters, setFilters] = useState(EMPTY_FILTERS);
 
+  // The bag is stored per shopper: a guest key, or a key that holds the
+  // signed-in account id. A refresh or a new tab restores it.
+  const { user } = useAuth();
+
   const [wishlistIds, setWishlistIds] = useState(readWishlist);
-  const [cart, setCart] = useState([]);
+  const [cart, setCart] = useStoredCart(user?.id ?? null);
   const [detailProduct, setDetailProduct] = useState(null);
 
   const [cartOpen, setCartOpen] = useState(false);
@@ -171,7 +178,7 @@ export default function CustomerShop({ onStaffAccess }) {
 
   const addToCart = useCallback(
     (product, { size, color, quantity = 1 } = {}) => {
-      const cartKey = `${product.id}-${color}-${size}`;
+      const cartKey = cartKeyFor(product.id, color, size);
       const available = sizeStockFor(product, size);
 
       if (available <= 0) {
@@ -268,6 +275,30 @@ export default function CustomerShop({ onStaffAccess }) {
     setCheckoutBusy(true);
 
     try {
+      // A saved bag is only a snapshot. Read the live catalogue rows first and
+      // drop or reduce anything that changed, so the shopper reviews the real
+      // bag before an order is placed. place_order() still prices every line
+      // and takes the stock under a row lock.
+      const cartIds = [...new Set(cart.map((item) => Number(item.id)).filter(Number.isInteger))];
+      const { data: freshProducts, error: freshError } = await supabase
+        .from('products_public')
+        .select('*')
+        .in('id', cartIds);
+
+      if (freshError) {
+        setCheckoutError('We could not confirm stock and prices just now. Please try again in a moment.');
+        return;
+      }
+
+      const { items: verifiedCart, messages } = revalidateCart(cart, freshProducts || []);
+
+      if (messages.length > 0) {
+        setCart(verifiedCart);
+        setCheckoutError(messages.join(' '));
+        fetchProducts();
+        return;
+      }
+
       const { data, error } = await supabase.rpc('place_order', {
         p_customer: {
           name: customerInfo.name,
@@ -276,7 +307,7 @@ export default function CustomerShop({ onStaffAccess }) {
           address: customerInfo.address,
           payment_method: customerInfo.paymentMethod
         },
-        p_items: cart.map((item) => ({
+        p_items: verifiedCart.map((item) => ({
           product_id: item.id,
           quantity: item.quantity,
           size: item.selectedSize || null,
@@ -313,6 +344,9 @@ export default function CustomerShop({ onStaffAccess }) {
       fetchProducts();
     } catch (error) {
       setCheckoutError(error.message || 'The order could not be placed. Please try again.');
+      // The server rejected a line (stock moved while the bag was open), so the
+      // catalogue on screen is refreshed to match.
+      fetchProducts();
     } finally {
       setCheckoutBusy(false);
     }

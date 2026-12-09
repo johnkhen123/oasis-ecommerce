@@ -8,11 +8,12 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "node supabase/tests/ui_logic_harness.mjs && node supabase/tests/admin_logic_harness.mjs && node supabase/tests/migration_harness.mjs && node supabase/tests/product_reviews_harness.mjs",
+    "test": "node supabase/tests/ui_logic_harness.mjs && node supabase/tests/admin_logic_harness.mjs && node supabase/tests/migration_harness.mjs && node supabase/tests/product_reviews_harness.mjs && node supabase/tests/cart_persistence_harness.mjs",
     "test:ui": "node supabase/tests/ui_logic_harness.mjs",
     "test:admin": "node supabase/tests/admin_logic_harness.mjs",
     "test:db": "node supabase/tests/migration_harness.mjs",
     "test:reviews": "node supabase/tests/product_reviews_harness.mjs",
+    "test:cart": "node supabase/tests/cart_persistence_harness.mjs",
     "test:avatar-exposure": "node supabase/tests/avatar_exposure_check.mjs",
     "test:avatar-policy": "node supabase/tests/avatar_policy_harness.mjs"
   },
