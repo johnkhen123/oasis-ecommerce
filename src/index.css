@@ -67,6 +67,26 @@ body {
   background: transparent;
 }
 
+/* The admin navigation scrolls inside the panel when the window is short. A
+   quiet thumb on the dark surface stops it from reading as a page scrollbar. */
+.admin-nav-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(250, 247, 240, 0.28) transparent;
+}
+
+.admin-nav-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.admin-nav-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(250, 247, 240, 0.28);
+  border-radius: 9999px;
+}
+
+.admin-nav-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
 /* One visible focus treatment for every admin control. */
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--color-forest);

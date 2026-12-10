@@ -322,7 +322,11 @@ export function Paginator({
 
       <div className="flex flex-wrap items-center gap-2">
         {onPageSizeChange && (
-          <label className="flex items-center gap-1.5">
+          // `relative` keeps the hidden label inside the paginator. Without a
+          // positioned parent it is placed against the page, and the browser
+          // counts that spot in the page height, so the admin page scrolls
+          // past the app and shows empty space below it.
+          <label className="relative flex items-center gap-1.5">
             <span className="sr-only">Rows per page</span>
             <select
               value={pageSize}

@@ -42,7 +42,10 @@ export default function Sidebar({ activeTab, setActiveTab, open = false, onClose
           </button>
         </div>
 
-        <nav aria-label="Admin sections" className="flex-1 space-y-6 overflow-y-auto px-3 pb-4 pt-2">
+        <nav
+          aria-label="Admin sections"
+          className="admin-nav-scroll flex-1 space-y-6 overflow-y-auto px-3 pb-4 pt-2"
+        >
           {NAV_SECTIONS.map((section) => (
             <div key={section.label}>
               <p className="px-3 pb-2 text-[9px] font-semibold uppercase tracking-[0.22em] text-cream/35">
