@@ -45,6 +45,18 @@ export function formatDateTime(value) {
   });
 }
 
+/**
+ * Up to two letters for a monogram. Names give their initials; an account with
+ * no usable name falls back to the first letter of its email address.
+ */
+export function initials(name, email) {
+  const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+  const letters = words.slice(0, 2).map((word) => word[0]);
+  if (letters.length > 0) return letters.join('').toUpperCase();
+  const fallback = String(email || '').trim()[0];
+  return fallback ? fallback.toUpperCase() : '?';
+}
+
 /** Cancelled orders are recorded history, never revenue. */
 export function countsAsSale(order) {
   return Boolean(order) && order.status !== 'Cancelled';

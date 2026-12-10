@@ -3,7 +3,7 @@ import { supabase } from '../supabaseClient';
 
 const AuthContext = createContext(null);
 
-const PROFILE_COLUMNS = 'id, org_id, email, full_name, phone, address, avatar_url, role';
+const PROFILE_COLUMNS = 'id, org_id, email, full_name, phone, address, role';
 
 /**
  * Session + profile in one place. Every screen asks this context for the role

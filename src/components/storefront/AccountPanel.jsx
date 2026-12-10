@@ -2,50 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { useAuth } from '../../lib/auth';
 import { recoveryRedirectTo } from '../../lib/authRedirect';
-import { formatCurrency, formatDateTime } from '../../lib/format';
+import { formatCurrency, formatDateTime, initials } from '../../lib/format';
 import { confirmOrderReceipt, fetchMyReviews, submitProductReview } from '../../lib/reviews';
 import { CheckIcon, CloseIcon } from './icons';
 import OrderReviewTools from './OrderReviewTools';
 import { BUTTON, FIELD, LABEL } from './styles';
-
-const DEFAULT_AVATAR = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
-
-// Mirrors the `avatars` bucket: 5 MiB, image/jpeg, image/png, image/webp,
-// image/gif. Checking here first turns a bucket rejection into a plain message.
-const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
-const AVATAR_EXTENSIONS = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'image/gif': 'gif'
-};
-
-function avatarExtension(file) {
-  const byType = AVATAR_EXTENSIONS[file.type];
-  if (byType) return byType;
-  // Some pickers hand over an empty MIME type; fall back to the file name.
-  const byName = (file.name.split('.').pop() || '').toLowerCase();
-  if (byName === 'jpg' || byName === 'jpeg') return 'jpg';
-  return AVATAR_EXTENSIONS[`image/${byName}`] || '';
-}
-
-// Avatars live in a private bucket. A stored value is either a legacy public
-// URL or an object path that has to be exchanged for a short-lived signed URL.
-// Failures are returned, never turned into the default image: a silent fallback
-// is indistinguishable from "the new photo reverted", which is exactly how this
-// bug used to present itself.
-async function resolveAvatarUrl(value) {
-  if (!value) return { url: DEFAULT_AVATAR, error: null };
-  if (/^https?:\/\//i.test(value)) return { url: value, error: null };
-  const { data, error } = await supabase.storage.from('avatars').createSignedUrl(value, 3600);
-  if (error || !data?.signedUrl) {
-    return {
-      url: DEFAULT_AVATAR,
-      error: error?.message || 'Storage did not return a signed URL for the saved photo.'
-    };
-  }
-  return { url: data.signedUrl, error: null };
-}
 
 const STATUS_TRACK = [
   { key: 'Pending', label: 'Placed' },
@@ -74,7 +35,6 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [uploading, setUploading] = useState(false);
 
   const [authMode, setAuthMode] = useState('signin');
   const [authName, setAuthName] = useState('');
@@ -107,21 +67,18 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
 
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
-        .select('id, email, full_name, phone, address, avatar_url')
+        .select('id, email, full_name, phone, address')
         .eq('id', sessionUser.id)
         .maybeSingle();
 
       if (profileError) console.error('Could not load customer profile:', profileError.message);
 
       const meta = sessionUser.user_metadata || {};
-      const avatar = await resolveAvatarUrl(profile?.avatar_url || meta.avatar_url || '');
-      if (avatar.error) console.error('Could not load the profile photo:', avatar.error);
       const resolved = {
         name: profile?.full_name || meta.full_name || sessionUser.email.split('@')[0],
         email: profile?.email || sessionUser.email,
         phone: profile?.phone || meta.phone || '',
-        address: profile?.address || meta.address || '',
-        avatar: avatar.url
+        address: profile?.address || meta.address || ''
       };
 
       const { data: orderRows } = await supabase
@@ -325,82 +282,6 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
     flash('Profile updated');
   };
 
-  // Uploads go to the private 'avatars' bucket under the user's own folder.
-  // The database stores the object path; the UI shows a signed URL.
-  const handleAvatarUpload = async (event) => {
-    const input = event.target;
-    const file = input.files?.[0];
-    if (!file || !profileData) return;
-
-    setUploading(true);
-    setError('');
-    setNotice('');
-
-    let uploadedPath = '';
-    let profileSaved = false;
-
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('Please sign in again to change your photo.');
-
-      if (file.size === 0) throw new Error('That image file is empty. Please choose another one.');
-      if (file.size > MAX_AVATAR_BYTES) throw new Error('Please choose an image smaller than 5 MB.');
-
-      const extension = avatarExtension(file);
-      if (!extension) throw new Error('Please choose a JPG, PNG, WebP or GIF image.');
-
-      const filePath = `${session.user.id}/${Date.now()}.${extension}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('avatars')
-        .upload(filePath, file, { cacheControl: '3600', upsert: false, contentType: file.type || undefined });
-      if (uploadError) throw new Error(`Could not upload your photo: ${uploadError.message}`);
-      uploadedPath = filePath;
-
-      // Read the row back. An UPDATE that the policies filter out returns no
-      // error and no rows, so without this check a blocked save looked like a
-      // successful one and the old photo came back on the next open.
-      const { data: savedProfile, error: profileError } = await supabase
-        .from('profiles')
-        .update({ avatar_url: filePath })
-        .eq('id', session.user.id)
-        .select('avatar_url')
-        .maybeSingle();
-
-      if (profileError) throw new Error(`Could not save your photo: ${profileError.message}`);
-      if (!savedProfile || savedProfile.avatar_url !== filePath) {
-        throw new Error('Could not save your photo to your profile. Please try again.');
-      }
-      profileSaved = true;
-
-      const { error: metaError } = await supabase.auth.updateUser({ data: { avatar_url: filePath } });
-      if (metaError) console.error('Could not copy the photo path to user metadata:', metaError.message);
-
-      const { url, error: signError } = await resolveAvatarUrl(filePath);
-      if (signError) {
-        throw new Error(`Your photo was saved, but it could not be displayed: ${signError}`);
-      }
-
-      setProfileData({ ...profileData, avatar: url });
-      await refreshProfile();
-      flash('Photo updated');
-    } catch (uploadFailure) {
-      // Only clean up when nothing points at the object yet; once the profile
-      // row holds the path, deleting it would break the saved photo.
-      if (uploadedPath && !profileSaved) {
-        try {
-          await supabase.storage.from('avatars').remove([uploadedPath]);
-        } catch (cleanupFailure) {
-          console.error('Could not remove the unused upload:', cleanupFailure?.message ?? cleanupFailure);
-        }
-      }
-      setError(uploadFailure.message || 'Could not update your photo. Please try again.');
-    } finally {
-      setUploading(false);
-      input.value = '';
-    }
-  };
-
   if (!open) return null;
 
   return (
@@ -547,16 +428,11 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
           ) : (
             <div className="space-y-6">
               <div className="flex items-center gap-4 border border-sand/70 bg-cream-deep/40 p-4">
-                <div className="relative shrink-0">
-                  <img
-                    src={profileData.avatar}
-                    alt=""
-                    className="h-16 w-16 rounded-full object-cover"
-                  />
-                  <label className="absolute inset-0 flex cursor-pointer items-center justify-center rounded-full bg-forest-deep/60 text-[8px] uppercase tracking-[0.1em] text-cream opacity-0 transition hover:opacity-100">
-                    {uploading ? '…' : 'Change'}
-                    <input type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} />
-                  </label>
+                <div
+                  aria-hidden="true"
+                  className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-sand bg-forest-soft font-display text-xl tracking-[0.08em] text-forest"
+                >
+                  {initials(profileData.name, profileData.email)}
                 </div>
 
                 <div className="min-w-0 flex-1">
