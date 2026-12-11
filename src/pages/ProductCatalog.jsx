@@ -15,6 +15,7 @@ import {
   microButton,
   selectClass,
   tableClass,
+  tableWrapClass,
   theadClass,
   thClass,
   tdClass,
@@ -298,7 +299,7 @@ export default function ProductCatalog() {
       {loadError && <ErrorBanner message={`Could not load products: ${loadError}`} onRetry={fetchProducts} />}
 
       <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
-        <div>
+        <div className={tableWrapClass}>
           <table className={tableClass}>
             <thead className={theadClass}>
               <tr>
@@ -333,7 +334,7 @@ export default function ProductCatalog() {
                               No img
                             </div>
                           )}
-                          <div className="min-w-0">
+                          <div className="min-w-0 max-w-[220px]">
                             <div className="truncate text-[13px] font-medium text-ink">{product.name}</div>
                             <div className="mt-0.5 text-[11px] text-muted">
                               {product.sku || `SKU-${String(product.id).padStart(4, '0')}`}
@@ -342,8 +343,12 @@ export default function ProductCatalog() {
                         </div>
                       </td>
                       <td className={`${tdClass} hidden text-xs text-muted lg:table-cell`}>{product.category || '—'}</td>
-                      <td className={`${tdClass} hidden text-xs text-muted xl:table-cell`}>{supplierName(product.supplier_id)}</td>
-                      <td className={`${tdClass} hidden text-xs text-muted xl:table-cell`}>{productSizeList(product).join(', ')}</td>
+                      <td className={`${tdClass} hidden xl:table-cell`}>
+                        <div className="max-w-[150px] truncate text-xs text-muted">{supplierName(product.supplier_id)}</div>
+                      </td>
+                      <td className={`${tdClass} hidden xl:table-cell`}>
+                        <div className="max-w-[150px] truncate text-xs text-muted">{productSizeList(product).join(', ')}</div>
+                      </td>
                       <td className={`${tdClass} whitespace-nowrap text-[13px] font-medium text-ink`}>{formatCurrency(product.price)}</td>
                       <td className={`${tdClass} hidden whitespace-nowrap text-[13px] text-ink/80 sm:table-cell`}>{product.stock} pcs</td>
                       <td className={`${tdClass} hidden md:table-cell`}>

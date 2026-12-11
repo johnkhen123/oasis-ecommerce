@@ -16,6 +16,7 @@ import {
   inputClass,
   labelClass,
   tableClass,
+  tableWrapClass,
   theadClass,
   thClass,
   tdClass,
@@ -156,7 +157,7 @@ export default function Inventory() {
       {loadError && <ErrorBanner message={`Could not load inventory: ${loadError}`} onRetry={fetchInventory} />}
 
       <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
-        <div>
+        <div className={tableWrapClass}>
           <table className={tableClass}>
             <thead className={theadClass}>
               <tr>
@@ -177,8 +178,8 @@ export default function Inventory() {
                   const status = productStockStatus(product.stock);
                   return (
                     <tr key={product.id} className={trClass}>
-                      <td className={tdClass}>
-                        <div className="text-[13px] font-medium text-ink">{product.name}</div>
+                      <td className={`${tdClass} max-w-[240px]`}>
+                        <div className="max-w-[240px] truncate text-[13px] font-medium text-ink">{product.name}</div>
                         <div className="mt-0.5 text-[11px] text-muted">
                           {product.sku || `SKU-${String(product.id).padStart(4, '0')}`}
                         </div>

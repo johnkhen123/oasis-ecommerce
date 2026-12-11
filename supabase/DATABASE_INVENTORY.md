@@ -1,3 +1,8 @@
+> **Superseded for live facts by `supabase/DATABASE_AUDIT_2026-12-10.md`.**
+> The review objects listed here as "not deployed" now exist and hold data, and the
+> live row counts and anon access have changed. Keep this file for its analysis of
+> the view and the legacy tables; use the 10 December report for current state.
+
 # Oasis Clothing — Database Inventory & Security Audit
 
 **Project:** `wmqyhtncfrwbetdhhzsb.supabase.co`

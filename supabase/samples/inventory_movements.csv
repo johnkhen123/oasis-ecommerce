@@ -1,0 +1,71 @@
+product_id,size,delta,reason,note,created_at,simulated
+1,,85,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+2,,107,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+3,,115,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+4,,97,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+5,,67,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+8,,93,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+9,,15,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+10,,54,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+11,,58,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+12,,80,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+13,,80,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+14,,77,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+15,,70,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+16,,22,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+17,,40,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+19,,64,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+20,,67,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+21,,67,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+22,,83,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+23,,62,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+24,,65,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+25,,86,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+26,,80,initial,HIST seed opening balance 2024-01-01,2024-01-01 00:00:00+08,yes
+1,M,-1,sale,HIST seed HIST-2024-00001,2024-01-18 10:29:00+08,yes
+3,L,-2,sale,HIST seed HIST-2024-00001,2024-01-18 10:29:00+08,yes
+5,S,-1,sale,HIST seed HIST-2024-00001,2024-01-18 10:29:00+08,yes
+1,M,20,restock,HIST seed restock 2024,2024-02-15 09:00:00+08,yes
+9,S,-1,sale,HIST seed HIST-2024-00002,2024-03-09 15:46:00+08,yes
+12,M,-1,sale,HIST seed HIST-2024-00002,2024-03-09 15:46:00+08,yes
+2,M,-1,sale,HIST seed HIST-2024-00003,2024-06-22 09:12:00+08,yes
+4,L,-1,sale,HIST seed HIST-2024-00003,2024-06-22 09:12:00+08,yes
+16,M,-2,sale,HIST seed HIST-2024-00003,2024-06-22 09:12:00+08,yes
+9,M,12,restock,HIST seed restock 2024,2024-08-01 09:00:00+08,yes
+10,M,-1,sale,HIST seed HIST-2024-00004,2024-09-14 18:38:00+08,yes
+13,S,-1,sale,HIST seed HIST-2024-00004,2024-09-14 18:38:00+08,yes
+10,M,1,return,HIST seed HIST-2024-00004 cancelled,2024-09-15 18:38:00+08,yes
+13,S,1,return,HIST seed HIST-2024-00004 cancelled,2024-09-15 18:38:00+08,yes
+8,L,-1,sale,HIST seed HIST-2024-00005,2024-11-29 11:17:00+08,yes
+11,M,-1,sale,HIST seed HIST-2024-00005,2024-11-29 11:17:00+08,yes
+23,M,-1,sale,HIST seed HIST-2024-00005,2024-11-29 11:17:00+08,yes
+26,L,-1,sale,HIST seed HIST-2024-00005,2024-11-29 11:17:00+08,yes
+24,M,25,restock,HIST seed restock 2025,2025-01-20 09:00:00+08,yes
+14,M,-2,sale,HIST seed HIST-2025-00001,2025-02-07 14:03:00+08,yes
+15,L,-1,sale,HIST seed HIST-2025-00001,2025-02-07 14:03:00+08,yes
+19,M,-1,sale,HIST seed HIST-2025-00002,2025-05-16 16:25:00+08,yes
+20,S,-1,sale,HIST seed HIST-2025-00002,2025-05-16 16:25:00+08,yes
+21,M,-1,sale,HIST seed HIST-2025-00002,2025-05-16 16:25:00+08,yes
+16,M,30,restock,HIST seed restock 2025,2025-06-10 09:00:00+08,yes
+1,L,-2,sale,HIST seed HIST-2025-00003,2025-07-03 10:10:00+08,yes
+22,M,-1,sale,HIST seed HIST-2025-00003,2025-07-03 10:10:00+08,yes
+5,M,-1,sale,HIST seed HIST-2025-00004,2025-10-11 14:52:00+08,yes
+24,M,-1,sale,HIST seed HIST-2025-00004,2025-10-11 14:52:00+08,yes
+5,M,1,return,HIST seed HIST-2025-00004 cancelled,2025-10-12 14:52:00+08,yes
+24,M,1,return,HIST seed HIST-2025-00004 cancelled,2025-10-12 14:52:00+08,yes
+2,L,-1,sale,HIST seed HIST-2025-00005,2025-12-06 19:07:00+08,yes
+3,M,-1,sale,HIST seed HIST-2025-00005,2025-12-06 19:07:00+08,yes
+12,S,-2,sale,HIST seed HIST-2025-00005,2025-12-06 19:07:00+08,yes
+17,S,-1,sale,HIST seed HIST-2025-00005,2025-12-06 19:07:00+08,yes
+9,M,-1,sale,HIST seed HIST-2026-00001,2026-01-24 12:20:00+08,yes
+10,L,-1,sale,HIST seed HIST-2026-00001,2026-01-24 12:20:00+08,yes
+23,L,-1,sale,HIST seed HIST-2026-00002,2026-03-15 17:41:00+08,yes
+25,M,-1,sale,HIST seed HIST-2026-00002,2026-03-15 17:41:00+08,yes
+23,M,20,restock,HIST seed restock 2026,2026-04-05 09:00:00+08,yes
+4,M,-1,sale,HIST seed HIST-2026-00003,2026-08-08 09:53:00+08,yes
+14,L,-1,sale,HIST seed HIST-2026-00003,2026-08-08 09:53:00+08,yes
+16,S,-1,sale,HIST seed HIST-2026-00003,2026-08-08 09:53:00+08,yes
+13,M,-1,sale,HIST seed HIST-2026-00004,2026-11-21 15:14:00+08,yes
+24,L,-1,sale,HIST seed HIST-2026-00004,2026-11-21 15:14:00+08,yes
+1,M,-1,sale,HIST seed HIST-2026-00005,2026-12-05 11:32:00+08,yes
+21,S,-1,sale,HIST seed HIST-2026-00005,2026-12-05 11:32:00+08,yes

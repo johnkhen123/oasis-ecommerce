@@ -16,6 +16,7 @@ import {
   labelClass,
   fieldHintClass,
   tableClass,
+  tableWrapClass,
   theadClass,
   thClass,
   tdClass,
@@ -477,7 +478,7 @@ export default function ClothingDashboard({ setActiveTab }) {
           className="xl:col-span-2"
           bodyClassName="p-0"
         >
-          <div className="overflow-hidden">
+          <div className={tableWrapClass}>
             <table className={tableClass}>
               <thead className={theadClass}>
                 <tr>

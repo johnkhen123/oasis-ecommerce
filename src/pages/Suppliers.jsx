@@ -14,6 +14,7 @@ import {
   inputClass,
   labelClass,
   tableClass,
+  tableWrapClass,
   theadClass,
   thClass,
   tdClass,
@@ -213,7 +214,7 @@ export default function Suppliers() {
       {loadError && <ErrorBanner message={`Could not load suppliers: ${loadError}`} onRetry={fetchSuppliers} />}
 
       <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
-        <div>
+        <div className={tableWrapClass}>
           <table className={tableClass}>
             <thead className={theadClass}>
               <tr>
@@ -231,14 +232,14 @@ export default function Suppliers() {
                 pageSuppliers.map((supplier) => (
                   <tr key={supplier.supplier_id} className={trClass}>
                     <td className={tdClass}>
-                      <div className="text-[13px] font-medium text-ink">{supplier.supplier_name}</div>
+                      <div className="max-w-[220px] truncate text-[13px] font-medium text-ink">{supplier.supplier_name}</div>
                       <div className="mt-0.5 text-[11px] text-muted">
                         SUP-{String(supplier.supplier_id).padStart(4, '0')}
                       </div>
                     </td>
                     <td className={`${tdClass} hidden text-[13px] text-ink/80 md:table-cell`}>{supplier.contact_person || '—'}</td>
-                    <td className={`${tdClass} hidden text-xs text-muted lg:table-cell`}>
-                      <div>{supplier.email || '—'}</div>
+                    <td className={`${tdClass} hidden max-w-[210px] text-xs text-muted lg:table-cell`}>
+                      <div className="truncate">{supplier.email || '—'}</div>
                       <div>{supplier.phone || '—'}</div>
                     </td>
                     <td className={`${tdClass} hidden max-w-xs truncate text-xs text-muted xl:table-cell`}>{supplier.address || '—'}</td>

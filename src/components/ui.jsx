@@ -43,12 +43,16 @@ export const fieldHintClass = 'mt-1.5 text-[11px] leading-relaxed text-muted/80'
 // ---------------------------------------------------------------------------
 export const cardClass = 'rounded-2xl border border-line bg-white shadow-card';
 export const toolbarClass =
-  'flex flex-col gap-3 rounded-2xl border border-line bg-white p-3.5 shadow-card md:flex-row md:items-center md:justify-between';
+  'flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-white p-3.5 shadow-card md:flex-row md:items-center md:justify-between';
 
 export const tableClass = 'w-full border-collapse text-left text-sm';
+// Every admin table sits in this wrapper: the card keeps its rounded edge,
+// and anything wider than the content area scrolls sideways instead of
+// spilling past the right edge of the page.
+export const tableWrapClass = 'w-full overflow-x-auto';
 export const theadClass = 'bg-cream/70 text-[10px] uppercase tracking-[0.14em] text-muted';
-export const thClass = 'whitespace-nowrap px-4 py-3 font-semibold sm:px-5';
-export const tdClass = 'px-4 py-3.5 align-middle sm:px-5';
+export const thClass = 'whitespace-nowrap px-3 py-3 font-semibold';
+export const tdClass = 'px-3 py-3 align-middle';
 export const trClass = 'border-b border-line-soft transition-colors last:border-0 hover:bg-cream/40';
 
 export function PageHeader({ eyebrow, title, description, actions }) {
@@ -63,7 +67,7 @@ export function PageHeader({ eyebrow, title, description, actions }) {
           <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-muted">{description}</p>
         )}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2 sm:justify-end">{actions}</div>}
+      {actions && <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">{actions}</div>}
     </div>
   );
 }
@@ -77,7 +81,7 @@ export function Panel({ title, description, action, children, className = '', bo
             {title && <h2 className="font-display text-xl leading-snug text-ink">{title}</h2>}
             {description && <p className="mt-1 text-xs leading-relaxed text-muted">{description}</p>}
           </div>
-          {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
+          {action && <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-2">{action}</div>}
         </div>
       )}
       <div className={bodyClassName}>{children}</div>
@@ -90,7 +94,7 @@ export function SegmentedControl({ options, value, onChange, ariaLabel, classNam
     <div
       role="group"
       aria-label={ariaLabel}
-      className={`inline-flex flex-wrap items-center gap-1 rounded-full border border-line bg-cream-deep/40 p-1 ${className}`}
+      className={`inline-flex max-w-full min-w-0 flex-wrap items-center gap-1 rounded-full border border-line bg-cream-deep/40 p-1 ${className}`}
     >
       {options.map((option) => {
         const active = option.id === value;
@@ -100,7 +104,7 @@ export function SegmentedControl({ options, value, onChange, ariaLabel, classNam
             type="button"
             onClick={() => onChange(option.id)}
             aria-pressed={active}
-            className={`rounded-full px-3 py-1.5 text-[11px] font-semibold tracking-wide transition-colors ${
+            className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-semibold tracking-wide transition-colors ${
               active
                 ? 'bg-white text-forest shadow-[0_1px_2px_rgba(29,44,34,0.08)]'
                 : 'text-muted hover:text-forest'
@@ -133,7 +137,7 @@ export function FilterChip({ active, onClick, children }) {
 
 export function SearchField({ value, onChange, placeholder, label, className = '' }) {
   return (
-    <label className={`relative block w-full md:max-w-sm ${className}`}>
+    <label className={`relative block w-full min-w-0 md:max-w-sm ${className}`}>
       <span className="sr-only">{label || placeholder}</span>
       <Icon
         name="search"

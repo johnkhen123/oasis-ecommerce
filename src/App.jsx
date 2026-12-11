@@ -222,8 +222,8 @@ export default function App() {
                 adds a second scrollbar. */}
             <div className="admin-scroll flex h-full min-w-0 flex-1 flex-col overflow-y-auto">
               <Header onMenuClick={() => setSidebarOpen(true)} activeLabel={NAV_LABELS[activeTab] || 'Dashboard'} />
-              <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-                <div className="mx-auto w-full max-w-[104rem]">{renderAdminContent()}</div>
+              <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
+                <div className="mx-auto w-full min-w-0 max-w-[104rem]">{renderAdminContent()}</div>
               </main>
               <AdminFooter />
             </div>

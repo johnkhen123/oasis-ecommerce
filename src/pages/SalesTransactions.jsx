@@ -13,6 +13,7 @@ import {
   toolbarClass,
   buttonClass,
   tableClass,
+  tableWrapClass,
   theadClass,
   thClass,
   tdClass,
@@ -212,7 +213,7 @@ export default function SalesTransactions() {
           placeholder="Search customer, email, phone or order number…"
           label="Search orders"
         />
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 md:justify-end">
           <SegmentedControl
             options={DATE_FILTERS}
             value={dateFilter}
@@ -250,7 +251,7 @@ export default function SalesTransactions() {
       )}
 
       <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
-        <div>
+        <div className={tableWrapClass}>
           <table className={tableClass}>
             <thead className={theadClass}>
               <tr>
@@ -276,21 +277,21 @@ export default function SalesTransactions() {
 
                   return (
                     <tr key={order.id} className={trClass}>
-                      <td className={tdClass}>
+                      <td className={`${tdClass} whitespace-nowrap`}>
                         <div className="text-[13px] font-medium text-ink">
                           {order.order_number || `#${order.id}`}
                         </div>
                         <div className="mt-0.5 text-[11px] text-muted">{formatDate(order.created_at)}</div>
                       </td>
                       <td className={tdClass}>
-                        <div className="text-[13px] text-ink">{order.customer_name}</div>
-                        <div className="mt-0.5 max-w-[190px] truncate text-[11px] text-muted">
+                        <div className="max-w-[200px] truncate text-[13px] text-ink">{order.customer_name}</div>
+                        <div className="mt-0.5 max-w-[200px] truncate text-[11px] text-muted">
                           {order.customer_email || order.phone || '—'}
                         </div>
                       </td>
                       <td className={`${tdClass} hidden text-xs text-muted xl:table-cell`}>
                         <div>{itemCount} item{itemCount === 1 ? '' : 's'}</div>
-                        <div className="max-w-[220px] truncate text-[11px] text-muted/80">
+                        <div className="max-w-[200px] truncate text-[11px] text-muted/80">
                           {(Array.isArray(order.items) ? order.items : [])
                             .map((item) => `${item.quantity}× ${item.name}${item.size ? ` (${item.size})` : ''}`)
                             .join(', ')}
@@ -310,7 +311,7 @@ export default function SalesTransactions() {
                           value={order.status || 'Pending'}
                           disabled={rowBusy === order.id}
                           onChange={(event) => changeStatus(order, event.target.value)}
-                          className="cursor-pointer rounded-full border border-line bg-white px-2.5 py-1 text-[11px] font-medium text-ink outline-none focus:border-sage disabled:opacity-60"
+                          className="cursor-pointer whitespace-nowrap rounded-full border border-line bg-white px-2.5 py-1 text-[11px] font-medium text-ink outline-none focus:border-sage disabled:opacity-60"
                           aria-label={`Status for ${order.order_number || order.id}`}
                         >
                           <option value="Pending">Pending</option>
@@ -323,7 +324,7 @@ export default function SalesTransactions() {
                         <button
                           type="button"
                           onClick={() => setSelectedOrder(order)}
-                          className={buttonClass.subtle}
+                          className={`${buttonClass.subtle} whitespace-nowrap`}
                         >
                           View &amp; receipt
                         </button>

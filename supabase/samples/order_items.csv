@@ -1,0 +1,39 @@
+order_number,line_no,product_id,name,size,color,quantity,unit_price,line_total,created_at,simulated
+HIST-2024-00001,1,1,Oversized Streetwear Hoodie,M,Black,1,850.00,850.00,2024-01-18 10:25:00+08,yes
+HIST-2024-00001,2,3,Basic Crew Neck Cotton Tee,L,White,2,350.00,700.00,2024-01-18 10:25:00+08,yes
+HIST-2024-00001,3,5,Pleated Tennis Skirt,S,White,1,550.00,550.00,2024-01-18 10:25:00+08,yes
+HIST-2024-00002,1,9,V-Neck Petal Sleeve Dress,S,Light Green,1,580.35,580.35,2024-03-09 15:42:00+08,yes
+HIST-2024-00002,2,12,Ribbed Knit Crop Top,M,White,1,299.00,299.00,2024-03-09 15:42:00+08,yes
+HIST-2024-00003,1,2,Slim Fit Denim Jacket,M,Blue,1,1250.00,1250.00,2024-06-22 09:08:00+08,yes
+HIST-2024-00003,2,4,Cargo Utility Pants,L,olive green,1,950.00,950.00,2024-06-22 09:08:00+08,yes
+HIST-2024-00003,3,16,Cotton Printed Graphic T-Shirt,M,Black,2,220.00,440.00,2024-06-22 09:08:00+08,yes
+HIST-2024-00004,1,10,Mini plain dress,M,Green,1,574.25,574.25,2024-09-14 18:34:00+08,yes
+HIST-2024-00004,2,13,High-Waisted Wide Leg Trousers,S,Black,1,650.00,650.00,2024-09-14 18:34:00+08,yes
+HIST-2024-00005,1,8,V-neck Sweater,L,Blue,1,430.00,430.00,2024-11-29 11:13:00+08,yes
+HIST-2024-00005,2,11,Wedding Guest dress,M,Maroon,1,475.45,475.45,2024-11-29 11:13:00+08,yes
+HIST-2024-00005,3,23,Zip-Front Windbreaker Jacket,M,Black,1,850.00,850.00,2024-11-29 11:13:00+08,yes
+HIST-2024-00005,4,26,Drawstring Board Shorts,L,Green,1,380.00,380.00,2024-11-29 11:13:00+08,yes
+HIST-2025-00001,1,14,Oversized Graphic Streetwear Tee,M,Gray,2,399.00,798.00,2025-02-07 13:59:00+08,yes
+HIST-2025-00001,2,15,Casual Utility Cargo Pants,L,Brown,1,890.00,890.00,2025-02-07 13:59:00+08,yes
+HIST-2025-00002,1,19,Wrap-Front V-Neck Maxi Dress,M,Black,1,890.00,890.00,2025-05-16 16:21:00+08,yes
+HIST-2025-00002,2,20,High-Rise Stretch Cargo Pants,S,Black,1,950.00,950.00,2025-05-16 16:21:00+08,yes
+HIST-2025-00002,3,21,Relaxed Fit Button-Down Shirt,M,Brown,1,450.00,450.00,2025-05-16 16:21:00+08,yes
+HIST-2025-00003,1,1,Oversized Streetwear Hoodie,L,Black,2,850.00,1700.00,2025-07-03 10:06:00+08,yes
+HIST-2025-00003,2,22,Short Sleeve Knit Polo,M,Blue,1,499.00,499.00,2025-07-03 10:06:00+08,yes
+HIST-2025-00004,1,24,Cropped Corduroy Jacket,M,Brown,1,920.00,920.00,2025-10-11 14:48:00+08,yes
+HIST-2025-00004,2,5,Pleated Tennis Skirt,M,White,1,550.00,550.00,2025-10-11 14:48:00+08,yes
+HIST-2025-00005,1,2,Slim Fit Denim Jacket,L,Blue,1,1250.00,1250.00,2025-12-06 19:03:00+08,yes
+HIST-2025-00005,2,3,Basic Crew Neck Cotton Tee,M,White,1,350.00,350.00,2025-12-06 19:03:00+08,yes
+HIST-2025-00005,3,12,Ribbed Knit Crop Top,S,White,2,299.00,598.00,2025-12-06 19:03:00+08,yes
+HIST-2025-00005,4,17,Elastic Drawstring Denim Shorts,S,Blue,1,350.00,350.00,2025-12-06 19:03:00+08,yes
+HIST-2026-00001,1,9,V-Neck Petal Sleeve Dress,M,Light Green,1,580.35,580.35,2026-01-24 12:16:00+08,yes
+HIST-2026-00001,2,10,Mini plain dress,L,Green,1,574.25,574.25,2026-01-24 12:16:00+08,yes
+HIST-2026-00002,1,23,Zip-Front Windbreaker Jacket,L,Black,1,850.00,850.00,2026-03-15 17:37:00+08,yes
+HIST-2026-00002,2,25,Tropical Print Resort Cover-Up Shirt,M,Tropical,1,450.00,450.00,2026-03-15 17:37:00+08,yes
+HIST-2026-00003,1,4,Cargo Utility Pants,M,olive green,1,950.00,950.00,2026-08-08 09:49:00+08,yes
+HIST-2026-00003,2,14,Oversized Graphic Streetwear Tee,L,Gray,1,399.00,399.00,2026-08-08 09:49:00+08,yes
+HIST-2026-00003,3,16,Cotton Printed Graphic T-Shirt,S,Black,1,220.00,220.00,2026-08-08 09:49:00+08,yes
+HIST-2026-00004,1,24,Cropped Corduroy Jacket,L,Brown,1,920.00,920.00,2026-11-21 15:10:00+08,yes
+HIST-2026-00004,2,13,High-Waisted Wide Leg Trousers,M,Black,1,650.00,650.00,2026-11-21 15:10:00+08,yes
+HIST-2026-00005,1,1,Oversized Streetwear Hoodie,M,Black,1,850.00,850.00,2026-12-05 11:28:00+08,yes
+HIST-2026-00005,2,21,Relaxed Fit Button-Down Shirt,S,Brown,1,450.00,450.00,2026-12-05 11:28:00+08,yes

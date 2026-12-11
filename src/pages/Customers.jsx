@@ -14,6 +14,7 @@ import {
   buttonClass,
   microButton,
   tableClass,
+  tableWrapClass,
   theadClass,
   thClass,
   tdClass,
@@ -216,7 +217,7 @@ export default function Customers() {
       {loadError && <ErrorBanner message={`Could not load customers: ${loadError}`} onRetry={fetchCustomers} />}
 
       <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
-        <div>
+        <div className={tableWrapClass}>
           <table className={tableClass}>
             <thead className={theadClass}>
               <tr>
@@ -236,8 +237,8 @@ export default function Customers() {
                 pageRecords.map((record) => (
                   <tr key={record.key} className={trClass}>
                     <td className={tdClass}>
-                      <div className="text-[13px] font-medium text-ink">{record.name}</div>
-                      <div className="mt-0.5 max-w-[210px] truncate text-[11px] text-muted">{record.email}</div>
+                      <div className="max-w-[200px] truncate text-[13px] font-medium text-ink">{record.name}</div>
+                      <div className="mt-0.5 max-w-[200px] truncate text-[11px] text-muted">{record.email}</div>
                     </td>
                     <td className={`${tdClass} hidden sm:table-cell`}>
                       <span
@@ -250,8 +251,8 @@ export default function Customers() {
                         {record.type === 'registered' ? 'Registered' : 'Guest'}
                       </span>
                     </td>
-                    <td className={`${tdClass} hidden text-xs text-muted xl:table-cell`}>
-                      <div>{record.phone}</div>
+                    <td className={`${tdClass} hidden max-w-[190px] text-xs text-muted xl:table-cell`}>
+                      <div className="truncate">{record.phone}</div>
                       <div className="max-w-[200px] truncate text-[11px] text-muted/80">{record.address}</div>
                     </td>
                     <td className={`${tdClass} hidden text-[13px] text-ink/80 lg:table-cell`}>{record.orderCount}</td>
