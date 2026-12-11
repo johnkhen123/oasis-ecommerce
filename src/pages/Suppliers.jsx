@@ -21,7 +21,7 @@ import {
   trClass,
   TableSkeleton
 } from '../components/ui';
-import { formatCurrency, formatDate } from '../lib/format';
+import { formatCurrency, formatDate, productSizeList, sizeStock } from '../lib/format';
 
 const EMPTY_FORM = {
   supplier_name: '',
@@ -34,6 +34,8 @@ const EMPTY_FORM = {
 
 export default function Suppliers() {
   const [suppliers, setSuppliers] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [productsError, setProductsError] = useState('');
   const [orgId, setOrgId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -42,6 +44,7 @@ export default function Suppliers() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState(null);
   const [viewingSupplier, setViewingSupplier] = useState(null);
+  const [restockSupplier, setRestockSupplier] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [formData, setFormData] = useState(EMPTY_FORM);
@@ -68,8 +71,25 @@ export default function Suppliers() {
     setLoading(false);
   }, []);
 
+  const fetchProducts = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('products')
+      .select('id, name, category, price, stock, size, size_stocks, supplier_id, archived_at')
+      .order('name');
+
+    if (error) {
+      console.error('Could not load products for suppliers:', error.message);
+      setProductsError(error.message);
+      setProducts([]);
+    } else {
+      setProductsError('');
+      setProducts(data || []);
+    }
+  }, []);
+
   useEffect(() => {
     fetchSuppliers();
+    fetchProducts();
     // suppliers.org_id gets its default from migration 0005, which is not applied
     // yet, so a new supplier must carry the organization explicitly.
     supabase
@@ -81,10 +101,23 @@ export default function Suppliers() {
         if (error) console.warn('Could not read the organization id:', error.message);
         setOrgId(data?.id ?? null);
       });
-  }, [fetchSuppliers]);
+  }, [fetchSuppliers, fetchProducts]);
 
   const activeCount = useMemo(() => suppliers.filter((s) => !s.archived_at).length, [suppliers]);
   const archivedCount = suppliers.length - activeCount;
+
+  // Active products only: an archived product still points at its supplier but
+  // is not part of the current range.
+  const activeProductsBySupplier = useMemo(() => {
+    const grouped = {};
+    products.forEach((product) => {
+      if (product.archived_at || product.supplier_id == null) return;
+      const key = product.supplier_id;
+      if (!grouped[key]) grouped[key] = [];
+      grouped[key].push(product);
+    });
+    return grouped;
+  }, [products]);
 
   const openModal = (supplier = null) => {
     setSaveError('');
@@ -134,6 +167,11 @@ export default function Suppliers() {
     setIsModalOpen(false);
     setEditingSupplier(null);
     fetchSuppliers();
+  };
+
+  const openRestock = (supplier) => {
+    setViewingSupplier(null);
+    setRestockSupplier(supplier);
   };
 
   const handleArchiveToggle = async (supplier) => {
@@ -212,6 +250,12 @@ export default function Suppliers() {
       </div>
 
       {loadError && <ErrorBanner message={`Could not load suppliers: ${loadError}`} onRetry={fetchSuppliers} />}
+      {productsError && (
+        <ErrorBanner
+          message={`Could not load linked products, so product counts and restock are unavailable: ${productsError}`}
+          onRetry={fetchProducts}
+        />
+      )}
 
       <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
         <div className={tableWrapClass}>
@@ -222,19 +266,24 @@ export default function Suppliers() {
                 <th className={`${thClass} hidden md:table-cell`}>Contact</th>
                 <th className={`${thClass} hidden lg:table-cell`}>Email &amp; phone</th>
                 <th className={`${thClass} hidden xl:table-cell`}>Address</th>
+                <th className={`${thClass} hidden sm:table-cell`}>Products</th>
                 <th className={`${thClass} text-right`}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <TableSkeleton rows={5} columns={5} />
+                <TableSkeleton rows={5} columns={7} />
               ) : pageSuppliers.length > 0 ? (
-                pageSuppliers.map((supplier) => (
+                pageSuppliers.map((supplier) => {
+                  const linkedProducts = activeProductsBySupplier[supplier.supplier_id] || [];
+                  return (
                   <tr key={supplier.supplier_id} className={trClass}>
                     <td className={tdClass}>
                       <div className="max-w-[220px] truncate text-[13px] font-medium text-ink">{supplier.supplier_name}</div>
-                      <div className="mt-0.5 text-[11px] text-muted">
+                      <div className="mt-0.5 whitespace-nowrap text-[11px] text-muted">
                         SUP-{String(supplier.supplier_id).padStart(4, '0')}
+                        {' · '}
+                        {linkedProducts.length === 1 ? '1 product' : `${linkedProducts.length} products`}
                       </div>
                     </td>
                     <td className={`${tdClass} hidden text-[13px] text-ink/80 md:table-cell`}>{supplier.contact_person || '—'}</td>
@@ -243,19 +292,47 @@ export default function Suppliers() {
                       <div>{supplier.phone || '—'}</div>
                     </td>
                     <td className={`${tdClass} hidden max-w-xs truncate text-xs text-muted xl:table-cell`}>{supplier.address || '—'}</td>
+                    <td className={`${tdClass} hidden sm:table-cell`}>
+                      {linkedProducts.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setViewingSupplier(supplier)}
+                          className="whitespace-nowrap rounded-full border border-line bg-cream/70 px-2.5 py-1 text-[11px] font-medium text-forest transition-colors hover:border-sand-deep hover:bg-cream"
+                        >
+                          {linkedProducts.length} linked
+                        </button>
+                      ) : (
+                        <span className="whitespace-nowrap text-xs text-muted">None</span>
+                      )}
+                    </td>
                     <td className={`${tdClass} text-right`}>
                       <div className="flex flex-col items-end gap-1 sm:flex-row sm:flex-wrap sm:justify-end">
                         <button
                           type="button"
                           onClick={() => setViewingSupplier(supplier)}
-                          className={microButton.neutral}
+                          className={`${microButton.neutral} whitespace-nowrap`}
                         >
                           View
                         </button>
                         <button
                           type="button"
+                          disabled={Boolean(supplier.archived_at) || linkedProducts.length === 0}
+                          title={
+                            supplier.archived_at
+                              ? 'Restore the supplier before recording a restock'
+                              : linkedProducts.length === 0
+                                ? 'Link a product to this supplier first'
+                                : 'Record a restock for a linked product'
+                          }
+                          onClick={() => openRestock(supplier)}
+                          className={`${microButton.neutral} whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50`}
+                        >
+                          Restock
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => openModal(supplier)}
-                          className={microButton.accent}
+                          className={`${microButton.accent} whitespace-nowrap`}
                         >
                           Edit
                         </button>
@@ -263,17 +340,18 @@ export default function Suppliers() {
                           type="button"
                           disabled={busyId === supplier.supplier_id}
                           onClick={() => handleArchiveToggle(supplier)}
-                          className={`${supplier.archived_at ? microButton.positive : microButton.warning} disabled:opacity-50`}
+                          className={`${supplier.archived_at ? microButton.positive : microButton.warning} whitespace-nowrap disabled:opacity-50`}
                         >
                           {supplier.archived_at ? 'Restore' : 'Archive'}
                         </button>
                       </div>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               ) : (
                 <tr>
-                  <td colSpan="5" className="p-0">
+                  <td colSpan="7" className="p-0">
                     <EmptyState
                       icon="truck"
                       title={showArchived ? 'No archived suppliers' : suppliers.length === 0 ? 'No suppliers yet' : 'No suppliers match this search'}
@@ -415,13 +493,27 @@ export default function Suppliers() {
             setViewingSupplier(null);
             openModal(supplier);
           }}
+          onRestock={() => openRestock(viewingSupplier)}
+        />
+      )}
+
+      {restockSupplier && (
+        <RestockDialog
+          supplier={restockSupplier}
+          products={activeProductsBySupplier[restockSupplier.supplier_id] || []}
+          onClose={() => setRestockSupplier(null)}
+          onDone={() => {
+            setRestockSupplier(null);
+            fetchSuppliers();
+            fetchProducts();
+          }}
         />
       )}
     </div>
   );
 }
 
-function SupplierDetails({ supplier, onClose, onEdit }) {
+function SupplierDetails({ supplier, onClose, onEdit, onRestock }) {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -433,6 +525,7 @@ function SupplierDetails({ supplier, onClose, onEdit }) {
       .from('products')
       .select('id, name, category, price, stock, archived_at')
       .eq('supplier_id', supplier.supplier_id)
+      .is('archived_at', null)
       .order('name')
       .then(({ data, error: productError }) => {
         if (!active) return;
@@ -456,6 +549,14 @@ function SupplierDetails({ supplier, onClose, onEdit }) {
         <>
           <button type="button" className={buttonClass.secondary} onClick={onClose}>
             Close
+          </button>
+          <button
+            type="button"
+            className={buttonClass.secondary}
+            onClick={onRestock}
+            disabled={Boolean(supplier.archived_at) || products.length === 0}
+          >
+            Record restock
           </button>
           <button type="button" className={buttonClass.primary} onClick={onEdit}>
             Edit supplier
@@ -490,7 +591,7 @@ function SupplierDetails({ supplier, onClose, onEdit }) {
           <p className="text-xs text-clay">Could not load products: {error}</p>
         ) : products.length === 0 ? (
           <p className="rounded-xl border border-line-soft bg-cream/60 px-3 py-3 text-xs text-muted">
-            No products are linked to this supplier yet. Link one from the product form.
+            No active products are linked to this supplier yet. Link one from the product form.
           </p>
         ) : (
           <ul className="divide-y divide-line-soft overflow-hidden rounded-xl border border-line">
@@ -512,6 +613,159 @@ function SupplierDetails({ supplier, onClose, onEdit }) {
           </ul>
         )}
       </div>
+    </Modal>
+  );
+}
+
+function RestockDialog({ supplier, products, onClose, onDone }) {
+  const [productId, setProductId] = useState(products[0] ? String(products[0].id) : '');
+  const [size, setSize] = useState('');
+  const [quantity, setQuantity] = useState('1');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const selectedProduct = products.find((product) => String(product.id) === productId) || null;
+  const sizes = useMemo(() => {
+    if (!selectedProduct) return [];
+    const keys = Object.keys(selectedProduct.size_stocks || {});
+    return keys.length > 0 ? keys : productSizeList(selectedProduct).filter((value) => value !== 'One Size');
+  }, [selectedProduct]);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setError('');
+
+    if (!selectedProduct) {
+      setError('Pick a product to restock.');
+      return;
+    }
+
+    const amount = Number(quantity);
+    if (!Number.isInteger(amount) || amount <= 0) {
+      setError('Enter a whole number greater than zero.');
+      return;
+    }
+
+    const noteParts = [`Supplier restock — ${supplier.supplier_name}`];
+    if (note.trim()) noteParts.push(note.trim());
+
+    setBusy(true);
+    const { error: rpcError } = await supabase.rpc('adjust_stock', {
+      p_product_id: Number(selectedProduct.id),
+      p_delta: amount,
+      p_size: size || null,
+      p_reason: 'restock',
+      p_note: noteParts.join(' · ').slice(0, 500)
+    });
+    setBusy(false);
+
+    if (rpcError) {
+      setError(rpcError.message);
+      return;
+    }
+
+    onDone();
+  };
+
+  return (
+    <Modal
+      title="Record restock"
+      subtitle={`${supplier.supplier_name} · SUP-${String(supplier.supplier_id).padStart(4, '0')}`}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className={buttonClass.secondary} onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+          <button type="submit" form="supplier-restock-form" className={buttonClass.primary} disabled={busy}>
+            {busy ? 'Saving…' : 'Record restock'}
+          </button>
+        </>
+      }
+    >
+      <form id="supplier-restock-form" onSubmit={submit} className="space-y-4">
+        {products.length === 0 ? (
+          <p className="rounded-xl border border-line-soft bg-cream/60 px-3.5 py-3 text-xs leading-relaxed text-muted">
+            This supplier has no active products. Link a product to the supplier in the product catalog first.
+          </p>
+        ) : (
+          <>
+            <div>
+              <label className={labelClass} htmlFor="restock-product">Product</label>
+              <select
+                id="restock-product"
+                value={productId}
+                onChange={(event) => {
+                  setProductId(event.target.value);
+                  setSize('');
+                }}
+                className={inputClass}
+              >
+                {products.map((product) => (
+                  <option key={product.id} value={product.id}>
+                    {product.name} — {Number(product.stock) || 0} pcs
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className={labelClass} htmlFor="restock-size">Size</label>
+                <select
+                  id="restock-size"
+                  value={size}
+                  onChange={(event) => setSize(event.target.value)}
+                  className={inputClass}
+                >
+                  <option value="">Whole product (total only)</option>
+                  {sizes.map((option) => (
+                    <option key={option} value={option}>
+                      {option} — {sizeStock(selectedProduct, option) ?? 0} pcs
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelClass} htmlFor="restock-quantity">Quantity received</label>
+                <input
+                  id="restock-quantity"
+                  type="number"
+                  min="1"
+                  step="1"
+                  required
+                  value={quantity}
+                  onChange={(event) => setQuantity(event.target.value)}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={labelClass} htmlFor="restock-note">Note</label>
+              <input
+                id="restock-note"
+                type="text"
+                maxLength={200}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="e.g. Delivery DR-1042, 12 boxes"
+                className={inputClass}
+              />
+            </div>
+
+            {selectedProduct && (
+              <p className="rounded-xl border border-line bg-cream/70 px-3.5 py-2.5 text-xs leading-relaxed text-muted">
+                New total: {Number(selectedProduct.stock || 0) + (Number(quantity) || 0)} pcs. The change is saved
+                to the inventory ledger as a restock for this organization.
+              </p>
+            )}
+          </>
+        )}
+
+        {error && <p className="rounded-xl border border-clay/20 bg-clay-soft px-3.5 py-2.5 text-xs text-clay">{error}</p>}
+      </form>
     </Modal>
   );
 }
