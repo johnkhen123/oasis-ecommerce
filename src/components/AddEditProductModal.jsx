@@ -311,34 +311,16 @@ export default function AddEditProductModal({ isOpen, onClose, onSave, editingPr
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className={labelClass} htmlFor="product-sku">SKU</label>
-            <input
-              id="product-sku"
-              type="text"
-              value={formData.sku}
-              onChange={(event) => setFormData({ ...formData, sku: event.target.value })}
-              placeholder="e.g. TOP-HOODIE-BLK"
-              className={inputClass}
-            />
-          </div>
-          <div>
-            <label className={labelClass} htmlFor="product-supplier">Supplier</label>
-            <select
-              id="product-supplier"
-              value={formData.supplier_id}
-              onChange={(event) => setFormData({ ...formData, supplier_id: event.target.value })}
-              className={inputClass}
-            >
-              <option value="">No supplier</option>
-              {suppliers.map((supplier) => (
-                <option key={supplier.supplier_id} value={supplier.supplier_id}>
-                  {supplier.supplier_name}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div>
+          <label className={labelClass} htmlFor="product-sku">SKU</label>
+          <input
+            id="product-sku"
+            type="text"
+            value={formData.sku}
+            onChange={(event) => setFormData({ ...formData, sku: event.target.value })}
+            placeholder="e.g. TOP-HOODIE-BLK"
+            className={inputClass}
+          />
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -368,16 +350,43 @@ export default function AddEditProductModal({ isOpen, onClose, onSave, editingPr
           </div>
         </div>
 
-        <div>
-          <label className={labelClass} htmlFor="product-description">Description</label>
-          <textarea
-            id="product-description"
-            rows="2"
-            value={formData.description}
-            onChange={(event) => setFormData({ ...formData, description: event.target.value })}
-            placeholder="Fabric, fit, care instructions…"
-            className={inputClass}
-          />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="sm:col-span-2">
+            <label className={labelClass} htmlFor="product-description">Description</label>
+            <textarea
+              id="product-description"
+              rows="2"
+              value={formData.description}
+              onChange={(event) => setFormData({ ...formData, description: event.target.value })}
+              placeholder="Fabric, fit, care instructions…"
+              className={`${inputClass} h-full`}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="product-supplier">Supplier</label>
+            <select
+              id="product-supplier"
+              value={formData.supplier_id}
+              onChange={(event) => setFormData({ ...formData, supplier_id: event.target.value })}
+              className={inputClass}
+            >
+              <option value="">-- No supplier --</option>
+              {suppliers.map((supplier) => (
+                <option key={supplier.supplier_id} value={supplier.supplier_id}>
+                  {supplier.supplier_name}
+                </option>
+              ))}
+              {formData.supplier_id !== '' &&
+                !suppliers.some((supplier) => String(supplier.supplier_id) === String(formData.supplier_id)) && (
+                  <option value={formData.supplier_id}>
+                    SUP-{String(formData.supplier_id).padStart(4, '0')} (not active)
+                  </option>
+                )}
+            </select>
+            <p className={`${labelClass} mt-1.5 text-[11px] normal-case tracking-normal`}>
+              Only active suppliers of this organization are listed.
+            </p>
+          </div>
         </div>
 
         <fieldset>

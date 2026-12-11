@@ -80,29 +80,30 @@ export default function ProductCatalog() {
     setLoading(false);
   }, []);
 
-  const fetchSuppliers = useCallback(async () => {
-    const { data, error } = await supabase
-      .from('suppliers')
-      .select('supplier_id, supplier_name, archived_at')
-      .order('supplier_name');
-    if (!error) setSuppliers((data || []).filter((supplier) => !supplier.archived_at));
-  }, []);
-
-  // products.org_id gets its default from migration 0005, which is not applied
-  // yet. Until it is, an insert must carry the organization explicitly. The id
-  // is read from public.organizations (the only row), never guessed, so the
-  // RLS check "org_id = current_org()" still decides.
-  const fetchOrgId = useCallback(async () => {
-    const { data, error } = await supabase.from('organizations').select('id').limit(1).maybeSingle();
+  // Only active suppliers of the current organization can be linked. The org id
+  // comes from public.organizations (the only row), never guessed. products.org_id
+  // also needs it on insert because migration 0005's default is not applied yet.
+  const fetchOrgAndSuppliers = useCallback(async () => {
+    const { data: org, error } = await supabase.from('organizations').select('id').limit(1).maybeSingle();
     if (error) console.warn('Could not read the organization id:', error.message);
-    setOrgId(data?.id ?? null);
+    setOrgId(org?.id ?? null);
+
+    let query = supabase
+      .from('suppliers')
+      .select('supplier_id, supplier_name')
+      .is('archived_at', null)
+      .order('supplier_name');
+    if (org?.id != null) query = query.eq('org_id', org.id);
+
+    const { data, error: supplierError } = await query;
+    if (supplierError) console.warn('Could not load suppliers:', supplierError.message);
+    else setSuppliers(data || []);
   }, []);
 
   useEffect(() => {
     fetchProducts();
-    fetchSuppliers();
-    fetchOrgId();
-  }, [fetchProducts, fetchSuppliers, fetchOrgId]);
+    fetchOrgAndSuppliers();
+  }, [fetchProducts, fetchOrgAndSuppliers]);
 
   const supplierName = (supplierId) =>
     suppliers.find((supplier) => supplier.supplier_id === supplierId)?.supplier_name || '—';
@@ -336,8 +337,9 @@ export default function ProductCatalog() {
                           )}
                           <div className="min-w-0 max-w-[220px]">
                             <div className="truncate text-[13px] font-medium text-ink">{product.name}</div>
-                            <div className="mt-0.5 text-[11px] text-muted">
+                            <div className="mt-0.5 truncate text-[11px] text-muted">
                               {product.sku || `SKU-${String(product.id).padStart(4, '0')}`}
+                              <span className="xl:hidden"> · {supplierName(product.supplier_id)}</span>
                             </div>
                           </div>
                         </div>
