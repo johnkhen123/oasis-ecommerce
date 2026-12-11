@@ -487,6 +487,12 @@ export default function Suppliers() {
       {viewingSupplier && (
         <SupplierDetails
           supplier={viewingSupplier}
+          allProducts={products}
+          suppliers={suppliers}
+          onChange={() => {
+            fetchProducts();
+            fetchSuppliers();
+          }}
           onClose={() => setViewingSupplier(null)}
           onEdit={() => {
             const supplier = viewingSupplier;
@@ -513,31 +519,58 @@ export default function Suppliers() {
   );
 }
 
-function SupplierDetails({ supplier, onClose, onEdit, onRestock }) {
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+function SupplierDetails({ supplier, allProducts, suppliers, onChange, onClose, onEdit, onRestock }) {
+  const [assignId, setAssignId] = useState('');
+  const [busyProductId, setBusyProductId] = useState(null);
+  const [assigning, setAssigning] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    let active = true;
+  const products = useMemo(
+    () =>
+      allProducts
+        .filter((product) => !product.archived_at && product.supplier_id === supplier.supplier_id)
+        .sort((a, b) => (a.name || '').localeCompare(b.name || '')),
+    [allProducts, supplier.supplier_id]
+  );
 
-    supabase
+  // Products that can still be linked: active, and either unassigned or
+  // assigned to a different supplier (moving it links it here).
+  const candidates = useMemo(
+    () =>
+      allProducts
+        .filter((product) => !product.archived_at && product.supplier_id !== supplier.supplier_id)
+        .sort((a, b) => (a.name || '').localeCompare(b.name || '')),
+    [allProducts, supplier.supplier_id]
+  );
+
+  const otherSupplierName = (supplierId) =>
+    suppliers.find((item) => item.supplier_id === supplierId)?.supplier_name || `SUP-${String(supplierId).padStart(4, '0')}`;
+
+  const setProductSupplier = async (productId, supplierId) => {
+    setError('');
+    setBusyProductId(productId);
+    const { error: updateError } = await supabase
       .from('products')
-      .select('id, name, category, price, stock, archived_at')
-      .eq('supplier_id', supplier.supplier_id)
-      .is('archived_at', null)
-      .order('name')
-      .then(({ data, error: productError }) => {
-        if (!active) return;
-        if (productError) setError(productError.message);
-        else setProducts(data || []);
-        setLoading(false);
-      });
+      .update({ supplier_id: supplierId })
+      .eq('id', productId);
+    setBusyProductId(null);
 
-    return () => {
-      active = false;
-    };
-  }, [supplier.supplier_id]);
+    if (updateError) {
+      setError(updateError.message);
+      return false;
+    }
+    onChange();
+    return true;
+  };
+
+  const handleAssign = async (event) => {
+    event.preventDefault();
+    if (!assignId) return;
+    setAssigning(true);
+    const ok = await setProductSupplier(Number(assignId), supplier.supplier_id);
+    setAssigning(false);
+    if (ok) setAssignId('');
+  };
 
   return (
     <Modal
@@ -555,6 +588,13 @@ function SupplierDetails({ supplier, onClose, onEdit, onRestock }) {
             className={buttonClass.secondary}
             onClick={onRestock}
             disabled={Boolean(supplier.archived_at) || products.length === 0}
+            title={
+              supplier.archived_at
+                ? 'Restore the supplier before recording a restock'
+                : products.length === 0
+                  ? 'Link a product to this supplier first'
+                  : 'Record a restock for a linked product'
+            }
           >
             Record restock
           </button>
@@ -581,17 +621,29 @@ function SupplierDetails({ supplier, onClose, onEdit, onRestock }) {
       </div>
 
       <div className="mt-5">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-          Supplied products ({products.length})
-        </p>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+            Supplied products ({products.length})
+          </p>
+          {products.length > 0 && (
+            <button
+              type="button"
+              onClick={onRestock}
+              disabled={Boolean(supplier.archived_at)}
+              className={`${microButton.neutral} whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              Record restock
+            </button>
+          )}
+        </div>
 
-        {loading ? (
-          <p className="text-xs text-muted">Loading supplied products…</p>
-        ) : error ? (
-          <p className="text-xs text-clay">Could not load products: {error}</p>
-        ) : products.length === 0 ? (
+        {error && (
+          <p className="mb-2 rounded-xl border border-clay/20 bg-clay-soft px-3 py-2 text-xs text-clay">{error}</p>
+        )}
+
+        {products.length === 0 ? (
           <p className="rounded-xl border border-line-soft bg-cream/60 px-3 py-3 text-xs text-muted">
-            No active products are linked to this supplier yet. Link one from the product form.
+            No active products are linked to this supplier yet. Use the selector below to link one.
           </p>
         ) : (
           <ul className="divide-y divide-line-soft overflow-hidden rounded-xl border border-line">
@@ -600,19 +652,61 @@ function SupplierDetails({ supplier, onClose, onEdit, onRestock }) {
                 <div className="min-w-0">
                   <p className="truncate text-[13px] font-medium text-ink">{product.name}</p>
                   <p className="mt-0.5 text-[11px] text-muted">
-                    {product.category || 'Uncategorised'}
-                    {product.archived_at ? ' · archived' : ''}
+                    {product.category || 'Uncategorised'} · {Number(product.stock) || 0} pcs
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-4">
-                  <span className="text-muted">{product.stock} pcs</span>
+                <div className="flex shrink-0 items-center gap-3">
                   <span className="font-medium text-ink">{formatCurrency(product.price)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setProductSupplier(product.id, null)}
+                    disabled={Boolean(supplier.archived_at) || busyProductId === product.id}
+                    className={`${microButton.neutral} whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50`}
+                    title="Remove the link to this supplier; the product stays in the catalog"
+                  >
+                    {busyProductId === product.id ? 'Saving…' : 'Unlink'}
+                  </button>
                 </div>
               </li>
             ))}
           </ul>
         )}
       </div>
+
+      <form onSubmit={handleAssign} className="mt-4 space-y-2 rounded-xl border border-line-soft bg-cream/40 p-3">
+        <label className={`${labelClass} text-[10px] uppercase tracking-[0.16em]`} htmlFor="assign-product">
+          Assign existing product
+        </label>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <select
+            id="assign-product"
+            value={assignId}
+            onChange={(event) => setAssignId(event.target.value)}
+            disabled={Boolean(supplier.archived_at) || candidates.length === 0 || assigning}
+            className={`${inputClass} min-w-0 flex-1`}
+          >
+            <option value="">
+              {candidates.length === 0 ? 'No products available to link' : 'Pick a product…'}
+            </option>
+            {candidates.map((product) => (
+              <option key={product.id} value={product.id}>
+                {product.name}
+                {product.supplier_id == null ? ' — unassigned' : ` — ${otherSupplierName(product.supplier_id)}`}
+              </option>
+            ))}
+          </select>
+          <button
+            type="submit"
+            disabled={!assignId || assigning || Boolean(supplier.archived_at)}
+            className={`${buttonClass.primary} whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50`}
+          >
+            {assigning ? 'Linking…' : 'Link product'}
+          </button>
+        </div>
+        <p className="text-[11px] leading-relaxed text-muted">
+          Linking changes only the product&apos;s supplier. Stock and prices are not touched.
+        </p>
+      </form>
     </Modal>
   );
 }
