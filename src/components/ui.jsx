@@ -164,6 +164,7 @@ const CURRENT_YEAR = new Date().getFullYear();
 const MODAL_WIDTH = {
   sm: 'max-w-sm',
   md: 'max-w-lg',
+  '2xl': 'max-w-2xl',
   lg: 'max-w-3xl',
   xl: 'max-w-5xl'
 };
@@ -182,15 +183,18 @@ export function Modal({ title, subtitle, onClose, children, footer, size = 'md' 
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-forest-deep/45 p-4 backdrop-blur-[2px] sm:items-center"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-forest-deep/45 p-4 backdrop-blur-[2px] sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose?.();
       }}
     >
+      {/* my-auto centres a short dialog but never pushes a tall one above the
+          top edge: the backdrop scrolls, and the card is capped at 90vh with
+          only its body scrolling, so the title and X stay reachable. */}
       <div
-        className={`my-6 w-full ${MODAL_WIDTH[size] || MODAL_WIDTH.md} overflow-hidden rounded-2xl border border-line bg-white shadow-float`}
+        className={`my-auto flex max-h-[90vh] w-full flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-float ${MODAL_WIDTH[size] || MODAL_WIDTH.md}`}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-line-soft px-5 py-4 sm:px-6">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line-soft px-5 py-4 sm:px-6">
           <div className="min-w-0">
             <h3 className="font-display text-2xl leading-tight text-ink">{title}</h3>
             {subtitle && <p className="mt-1 text-xs leading-relaxed text-muted">{subtitle}</p>}
@@ -204,9 +208,9 @@ export function Modal({ title, subtitle, onClose, children, footer, size = 'md' 
             <Icon name="close" className="h-4 w-4" />
           </button>
         </div>
-        <div className="px-5 py-5 sm:px-6">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
         {footer && (
-          <div className="flex flex-wrap justify-end gap-2 border-t border-line-soft bg-cream/50 px-5 py-4 sm:px-6">
+          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line-soft bg-cream/50 px-5 py-4 sm:px-6">
             {footer}
           </div>
         )}

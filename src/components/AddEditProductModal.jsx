@@ -283,7 +283,7 @@ export default function AddEditProductModal({ isOpen, onClose, onSave, editingPr
       title={editingProduct ? 'Edit product' : 'Add product'}
       subtitle={editingProduct ? editingProduct.name : 'New apparel item for the catalog'}
       onClose={onClose}
-      size="lg"
+      size="2xl"
       footer={
         <>
           <button type="button" className={buttonClass.secondary} onClick={onClose} disabled={saving}>
