@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { formatCurrency } from '../../lib/format';
 import { CheckIcon, CloseIcon, MinusIcon, PlusIcon } from './icons';
-import { BUTTON, FIELD, LABEL } from './styles';
+import { BUTTON, LABEL } from './styles';
 
 /** The bag photo, with the house placeholder when there is no usable image. */
 function CartThumb({ src, alt }) {
@@ -40,8 +40,10 @@ export default function CartDrawer({
   subtotal,
   onQuantityChange,
   onRemove,
-  customerInfo,
-  onInfoChange,
+  paymentMethod,
+  onPaymentMethodChange,
+  delivery,
+  onEditDelivery,
   onSubmit,
   busy,
   error,
@@ -61,6 +63,7 @@ export default function CartDrawer({
   if (!open) return null;
 
   const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
+  const hasAccount = Boolean(delivery?.email);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -187,66 +190,34 @@ export default function CartDrawer({
               </div>
 
               <form onSubmit={onSubmit} className="mt-7 space-y-4">
-                <h3 className="font-display text-xl text-forest">Delivery details</h3>
-
-                <div>
-                  <label htmlFor="checkout-name" className={LABEL}>
-                    Full name
-                  </label>
-                  <input
-                    id="checkout-name"
-                    type="text"
-                    required
-                    value={customerInfo.name}
-                    onChange={(event) => onInfoChange('name', event.target.value)}
-                    placeholder="Your full name"
-                    className={FIELD}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="checkout-email" className={LABEL}>
-                    Email address
-                  </label>
-                  <input
-                    id="checkout-email"
-                    type="email"
-                    required
-                    value={customerInfo.email}
-                    onChange={(event) => onInfoChange('email', event.target.value)}
-                    placeholder="you@email.com"
-                    className={FIELD}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="checkout-phone" className={LABEL}>
-                    Contact number
-                  </label>
-                  <input
-                    id="checkout-phone"
-                    type="tel"
-                    required
-                    value={customerInfo.phone}
-                    onChange={(event) => onInfoChange('phone', event.target.value)}
-                    placeholder="09123456789"
-                    className={FIELD}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="checkout-address" className={LABEL}>
-                    Delivery address
-                  </label>
-                  <textarea
-                    id="checkout-address"
-                    rows={2}
-                    required
-                    value={customerInfo.address}
-                    onChange={(event) => onInfoChange('address', event.target.value)}
-                    placeholder="Street, barangay, city"
-                    className={FIELD}
-                  />
+                <div className="border border-sand/70 bg-white/50 px-4 py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className={LABEL}>Deliver to</p>
+                      {hasAccount ? (
+                        <>
+                          <p className="mt-1 truncate text-sm text-forest">{delivery.name || delivery.email}</p>
+                          <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                            {delivery.address || 'Add a delivery address to finish your order.'}
+                          </p>
+                          <p className="text-xs text-muted">
+                            {delivery.phone || 'Add a contact number to finish your order.'}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="mt-1 text-xs leading-relaxed text-muted">
+                          Sign in to use the delivery details saved on your account.
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onEditDelivery}
+                      className="shrink-0 text-[10px] uppercase tracking-[0.14em] text-forest underline underline-offset-4 hover:text-forest-deep"
+                    >
+                      {hasAccount ? 'Edit' : 'Sign in'}
+                    </button>
+                  </div>
                 </div>
 
                 <div>
@@ -256,10 +227,10 @@ export default function CartDrawer({
                       <button
                         key={method.value}
                         type="button"
-                        onClick={() => onInfoChange('paymentMethod', method.value)}
-                        aria-pressed={customerInfo.paymentMethod === method.value}
+                        onClick={() => onPaymentMethodChange(method.value)}
+                        aria-pressed={paymentMethod === method.value}
                         className={`border px-4 py-3 text-left transition ${
-                          customerInfo.paymentMethod === method.value
+                          paymentMethod === method.value
                             ? 'border-forest bg-forest/5'
                             : 'border-sand hover:border-forest/50'
                         }`}

@@ -12,10 +12,9 @@ const DEFAULT_ORG_ID = '2807b5c5-7a31-4097-a391-ee398a5109d0';
 /**
  * The sign-in / register gate shown when a guest presses "Place order".
  *
- * Nothing the shopper typed is cleared: the bag lives in localStorage and the
- * delivery details stay in the checkout form behind this dialog. After a
- * successful sign-in or sign-up the dialog closes and the caller places the
- * order with the authenticated account.
+ * Nothing the shopper added is cleared: the bag lives in localStorage and stays
+ * as it is behind this dialog. After a successful sign-in or sign-up the dialog
+ * closes and the caller takes the delivery details from the account.
  */
 export default function CheckoutAuthModal({
   open,
