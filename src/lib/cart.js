@@ -10,6 +10,10 @@
 import { formatCurrency } from './format.js';
 import { productSizes, sizeStockFor } from './storefront.js';
 
+// Set when the checkout sign-in dialog sends the shopper to Google. After the
+// redirect the bag is opened again, so the order can be finished.
+export const CHECKOUT_PENDING_KEY = 'oasis.checkout.auth-pending';
+
 const GUEST_KEY = 'oasis.cart.guest.v1';
 const CUSTOMER_PREFIX = 'oasis.cart.customer.';
 const MAX_QUANTITY = 99;

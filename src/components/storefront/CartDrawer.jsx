@@ -280,6 +280,10 @@ export default function CartDrawer({
                 <button type="submit" disabled={busy} className={`${BUTTON} w-full`}>
                   {busy ? 'Placing order…' : `Place order · ${formatCurrency(subtotal)}`}
                 </button>
+
+                <p className="text-center text-[10px] leading-relaxed text-muted">
+                  You will sign in or create an account to finish. Your bag stays as it is.
+                </p>
               </form>
             </>
           )}

@@ -25,8 +25,33 @@ import ProductDetailModal from '../components/storefront/ProductDetailModal';
 import CartDrawer from '../components/storefront/CartDrawer';
 import AccountPanel from '../components/storefront/AccountPanel';
 import TrackOrderModal from '../components/storefront/TrackOrderModal';
+import CheckoutAuthModal from '../components/storefront/CheckoutAuthModal';
+import { CHECKOUT_PENDING_KEY } from '../lib/cart';
 
 const EMPTY_FILTERS = { search: '', category: 'All', maxPrice: '', sortBy: 'featured', size: 'All' };
+
+// The delivery form is kept on this device, so a sign-in dialog, a Google
+// redirect or a refresh never asks for it again.
+const CHECKOUT_INFO_KEY = 'oasis.checkout.delivery.v1';
+const EMPTY_INFO = { name: '', email: '', phone: '', address: '', paymentMethod: 'COD' };
+
+function readCheckoutInfo() {
+  try {
+    const raw = window.localStorage.getItem(CHECKOUT_INFO_KEY);
+    const saved = raw ? JSON.parse(raw) : null;
+    if (!saved || typeof saved !== 'object') return EMPTY_INFO;
+
+    return {
+      name: typeof saved.name === 'string' ? saved.name.slice(0, 120) : '',
+      email: typeof saved.email === 'string' ? saved.email.slice(0, 200) : '',
+      phone: typeof saved.phone === 'string' ? saved.phone.slice(0, 40) : '',
+      address: typeof saved.address === 'string' ? saved.address.slice(0, 500) : '',
+      paymentMethod: saved.paymentMethod === 'GCash' ? 'GCash' : 'COD'
+    };
+  } catch {
+    return EMPTY_INFO;
+  }
+}
 
 export default function CustomerShop({ onStaffAccess }) {
   const toastTimer = useRef(null);
@@ -53,19 +78,14 @@ export default function CustomerShop({ onStaffAccess }) {
   const [detailProduct, setDetailProduct] = useState(null);
 
   const [cartOpen, setCartOpen] = useState(false);
+  const [authGateOpen, setAuthGateOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [trackOpen, setTrackOpen] = useState(false);
   const [profileName, setProfileName] = useState('');
 
   const [toast, setToast] = useState('');
 
-  const [customerInfo, setCustomerInfo] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    address: '',
-    paymentMethod: 'COD'
-  });
+  const [customerInfo, setCustomerInfo] = useState(readCheckoutInfo);
 
   // One checkout key per attempt, kept across retries, so a timed-out request
   // returns the original order instead of charging stock twice.
@@ -122,6 +142,33 @@ export default function CustomerShop({ onStaffAccess }) {
   useEffect(() => {
     writeWishlist(wishlistIds);
   }, [wishlistIds]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CHECKOUT_INFO_KEY, JSON.stringify(customerInfo));
+    } catch {
+      // Private browsing or a full quota: the form still works this visit.
+    }
+  }, [customerInfo]);
+
+  // Google sign-in sends the browser away and back. When the shopper returns
+  // signed in, open the bag again so the order can be finished with one click.
+  useEffect(() => {
+    if (!user?.id) return;
+
+    let pending = false;
+    try {
+      pending = window.localStorage.getItem(CHECKOUT_PENDING_KEY) === '1';
+      if (pending) window.localStorage.removeItem(CHECKOUT_PENDING_KEY);
+    } catch {
+      return;
+    }
+
+    if (pending) {
+      setCartOpen(true);
+      showToast('Signed in. Your bag is ready to order.');
+    }
+  }, [user?.id, showToast]);
 
   // The page itself is the only scroll container, so navigation resets the
   // document scroll rather than a nested element.
@@ -259,16 +306,11 @@ export default function CustomerShop({ onStaffAccess }) {
     setCustomerInfo((current) => ({ ...current, [field]: value }));
   };
 
-  const handleCheckoutSubmit = async (event) => {
-    event.preventDefault();
-
-    if (cart.length === 0) {
-      setCheckoutError('Your bag is empty.');
-      return;
-    }
-    if (checkoutBusy) return;
-
-    setCheckoutError('');
+  const placeOrder = async (session, info) => {
+    // An order placed by a signed-in shopper belongs to that account, and the
+    // order email is the account email, so it shows up in the order history
+    // and the confirmation mail reaches the buyer.
+    const orderEmail = session?.user?.email || info.email;
 
     const idempotencyKey =
       checkoutKey ||
@@ -307,10 +349,10 @@ export default function CustomerShop({ onStaffAccess }) {
       const { data, error } = await supabase.rpc('place_order', {
         p_customer: {
           name: customerInfo.name,
-          email: customerInfo.email,
-          phone: customerInfo.phone,
-          address: customerInfo.address,
-          payment_method: customerInfo.paymentMethod
+          email: orderEmail,
+          phone: info.phone,
+          address: info.address,
+          payment_method: info.paymentMethod
         },
         p_items: verifiedCart.map((item) => ({
           product_id: item.id,
@@ -323,14 +365,13 @@ export default function CustomerShop({ onStaffAccess }) {
 
       if (error) throw error;
 
-      const { data: { session } } = await supabase.auth.getSession();
       if (session?.user?.id) {
         await supabase
           .from('profiles')
           .update({
-            full_name: customerInfo.name,
-            phone: customerInfo.phone,
-            address: customerInfo.address
+            full_name: info.name,
+            phone: info.phone,
+            address: info.address
           })
           .eq('id', session.user.id);
       }
@@ -342,7 +383,7 @@ export default function CustomerShop({ onStaffAccess }) {
         duplicate: Boolean(data.duplicate)
       });
       setTrackingId(String(data.order_id));
-      setTrackingEmail(customerInfo.email);
+      setTrackingEmail(orderEmail);
       setTrackingResult(null);
       setCart([]);
       setCheckoutKey('');
@@ -355,6 +396,45 @@ export default function CustomerShop({ onStaffAccess }) {
     } finally {
       setCheckoutBusy(false);
     }
+  };
+
+  // Called by the sign-in dialog. The bag and the delivery details stay as they
+  // are, and the order is placed at once with the new account.
+  const handleCheckoutAuthenticated = async (session, details) => {
+    const merged = {
+      ...customerInfo,
+      name: customerInfo.name || details.name || '',
+      email: session?.user?.email || customerInfo.email || details.email || '',
+      phone: customerInfo.phone || details.phone || '',
+      address: customerInfo.address || details.address || ''
+    };
+
+    setCustomerInfo(merged);
+    setAuthGateOpen(false);
+    setProfileName(details.name || merged.name || '');
+    await placeOrder(session, merged);
+  };
+
+  const handleCheckoutSubmit = async (event) => {
+    event.preventDefault();
+
+    if (cart.length === 0) {
+      setCheckoutError('Your bag is empty.');
+      return;
+    }
+    if (checkoutBusy) return;
+
+    setCheckoutError('');
+
+    // Guests may browse and fill a bag, but an order needs an account. The
+    // dialog opens without clearing the bag or the typed delivery details.
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user) {
+      setAuthGateOpen(true);
+      return;
+    }
+
+    await placeOrder(session, customerInfo);
   };
 
   const handleTrackOrder = async (event) => {
@@ -518,6 +598,16 @@ export default function CustomerShop({ onStaffAccess }) {
           navigate('shop');
         }}
       />
+
+      {/* Mounted only while open, so each visit starts from the current form. */}
+      {authGateOpen && (
+        <CheckoutAuthModal
+          open
+          onClose={() => setAuthGateOpen(false)}
+          onAuthenticated={handleCheckoutAuthenticated}
+          prefill={customerInfo}
+        />
+      )}
 
       <AccountPanel
         open={accountOpen}

@@ -421,8 +421,8 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
               </form>
 
               <p className="mt-8 border-t border-sand/70 pt-4 text-[11px] leading-relaxed text-muted">
-                You can also check out as a guest — your order number and email are all you need to
-                track a delivery.
+                An account is needed to place an order. Your bag and delivery details are kept while
+                you sign in, so nothing you entered is lost.
               </p>
             </div>
           ) : (
