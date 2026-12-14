@@ -677,6 +677,7 @@ export default function CustomerShop({ onStaffAccess }) {
         open={accountOpen}
         onClose={() => setAccountOpen(false)}
         onReviewSubmitted={refreshReviews}
+        onOrderCancelled={fetchProducts}
         onProfileResolved={({ name }) => {
           setProfileName(name);
         }}

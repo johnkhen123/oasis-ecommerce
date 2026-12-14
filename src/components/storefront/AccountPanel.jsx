@@ -6,6 +6,7 @@ import { formatCurrency, formatDateTime, initials } from '../../lib/format';
 import { confirmOrderReceipt, fetchMyReviews, submitProductReview } from '../../lib/reviews';
 import { CheckIcon, CloseIcon } from './icons';
 import OrderReviewTools from './OrderReviewTools';
+import OrderCancel from './OrderCancel';
 import { BUTTON, FIELD, LABEL } from './styles';
 
 const STATUS_TRACK = [
@@ -14,6 +15,19 @@ const STATUS_TRACK = [
   { key: 'Completed', label: 'Completed' }
 ];
 
+/**
+ * A missing cancel_my_order() is a deployment fact, not something a shopper can
+ * act on, so it is replaced with a calm next step. Every other database error
+ * is passed through: it already names the rule that was refused.
+ */
+function cancelFailureMessage(message) {
+  const text = String(message || '');
+  if (/cancel_my_order|schema cache|does not exist|PGRST202|PGRST204|42703/i.test(text)) {
+    return 'Cancellation is not open yet. Please contact the house and we will help.';
+  }
+  return text || 'The order could not be cancelled. Please try again.';
+}
+
 function progressIndex(status) {
   if (status === 'Completed') return 2;
   if (status === 'Processing') return 1;
@@ -21,7 +35,7 @@ function progressIndex(status) {
   return 0;
 }
 
-export default function AccountPanel({ open, onClose, onProfileResolved, onReviewSubmitted }) {
+export default function AccountPanel({ open, onClose, onProfileResolved, onReviewSubmitted, onOrderCancelled }) {
   const { user, refreshProfile } = useAuth();
 
   const [profileData, setProfileData] = useState(null);
@@ -251,6 +265,42 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
     setMyReviews((current) => ({ ...current, [orderItemId]: saved }));
     flash('Thank you — your review is now published.');
     onReviewSubmitted?.();
+  };
+
+  // The same database rule as the manager screen: public.cancel_my_order()
+  // restores stock exactly once and records the reason. Nothing is written
+  // from the browser, so a retry cannot return the stock twice.
+  const handleCancelOrder = async (order, reason) => {
+    const { data, error: cancelError } = await supabase.rpc('cancel_my_order', {
+      p_order_id: order.id,
+      p_reason: reason || null
+    });
+
+    if (cancelError) throw new Error(cancelFailureMessage(cancelError.message));
+
+    const label = order.order_number || `#${order.id}`;
+
+    setOrders((current) =>
+      current.map((row) =>
+        row.id === order.id
+          ? {
+              ...row,
+              status: data?.status || 'Cancelled',
+              cancelled_at: new Date().toISOString(),
+              cancellation_reason: reason || null
+            }
+          : row
+      )
+    );
+
+    flash(
+      data?.already_cancelled
+        ? `Order ${label} was already cancelled. Stock was not changed again.`
+        : `Order ${label} cancelled. ${data?.units_restored ?? 0} item(s) returned to stock.`
+    );
+
+    // The storefront catalogue still shows the old stock until it is refetched.
+    onOrderCancelled?.(data);
   };
 
   const handleSaveProfile = async (event) => {
@@ -561,9 +611,23 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
                               ))}
                             </div>
                           ) : (
-                            <p className="mt-3 text-[10px] uppercase tracking-[0.14em] text-muted">
-                              This order was cancelled.
-                            </p>
+                            <div className="mt-3 border-t border-sand/60 pt-3">
+                              <p className="text-[10px] uppercase tracking-[0.14em] text-muted">
+                                This order was cancelled.
+                              </p>
+                              {order.cancellation_reason && (
+                                <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                                  Reason: {order.cancellation_reason}
+                                </p>
+                              )}
+                            </div>
+                          )}
+
+                          {String(order.status || '').trim().toLowerCase() === 'pending' && (
+                            <OrderCancel
+                              orderLabel={order.order_number || `#${order.id}`}
+                              onCancel={(reason) => handleCancelOrder(order, reason)}
+                            />
                           )}
 
                           <div className="mt-4 space-y-1.5 border-t border-sand/60 pt-3">
