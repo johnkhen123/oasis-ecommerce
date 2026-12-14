@@ -6,25 +6,26 @@
 --
 -- WHY THIS IS NEEDED
 --
--- 1) public.cancel_order(bigint, text) is manager-only (is_manager_of). A
+-- 1) public.cancel_order(bigint, text) was manager-only (is_manager_of). A
 --    shopper cannot call it, so the account drawer had no way to cancel an
 --    order. Writing the restock in the browser is not an option: a retry or a
 --    second tab would return the stock twice.
 --
 -- 2) The manager flow and the customer flow must share exactly one restock
 --    rule. This file moves that rule into public.cancel_order_core(), which is
---    not executable by any browser role. cancel_order() (manager) and the new
---    cancel_my_order() (customer, own pending order only) both call it.
+--    not executable by any browser role. cancel_order() now serves both: a
+--    manager for any order, a customer for their own Pending order.
 --
 -- WHAT IT CHANGES
 --   * adds public.cancel_order_core(bigint, text): lock, exact-once restock,
 --     one 'return' inventory_movements row per line, audit columns; no auth
 --     check of its own and no execute grant to anon/authenticated
---   * replaces public.cancel_order(bigint, text): same signature, same
---     behaviour, now a manager guard around the core
---   * adds public.cancel_my_order(bigint, text): signed-in owner, order must be
---     Pending (case-insensitive); records cancelled_at, cancelled_by,
---     cancellation_reason and restores stock through the same core
+--   * replaces public.cancel_order(bigint, text): same signature; a manager
+--     may cancel any order, a customer may cancel their own Pending order
+--   * keeps public.cancel_my_order(bigint, text) as an alias of cancel_order()
+--
+-- Both paths record cancelled_at, cancelled_by and cancellation_reason, and
+-- restore stock through the same core.
 --
 -- WHAT IT DOES NOT TOUCH
 --   * set_order_status(), place_order(), adjust_stock(), the review functions
@@ -178,54 +179,13 @@ $$;
 revoke all on function public.cancel_order_core(bigint, text, boolean) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
--- 2. Manager cancellation: unchanged contract, now a thin guard.
+-- 2. The one cancellation entry point.
+--
+--    A manager can cancel any order in the house, at any stage. A signed-in
+--    customer can cancel their own order while it is still Pending. Both paths
+--    use the same core, so stock is returned exactly once either way.
 -- ---------------------------------------------------------------------------
 create or replace function public.cancel_order(
-  p_order_id bigint,
-  p_reason   text default null
-)
-returns jsonb
-language plpgsql
-security definer
-set search_path = pg_catalog, public, pg_temp
-as $$
-declare
-  v_org_id uuid;
-begin
-  if auth.uid() is null then
-    raise exception 'Sign in required';
-  end if;
-
-  if p_order_id is null then
-    raise exception 'An order is required';
-  end if;
-
-  select o.org_id into v_org_id from public.orders o where o.id = p_order_id;
-
-  if not found then
-    raise exception 'Order % not found', p_order_id;
-  end if;
-
-  if not public.is_manager_of(v_org_id) then
-    raise exception 'Not authorized to cancel this order';
-  end if;
-
-  return public.cancel_order_core(p_order_id, p_reason, false);
-end;
-$$;
-
-revoke all on function public.cancel_order(bigint, text) from public, anon;
-grant execute on function public.cancel_order(bigint, text) to authenticated;
-
--- ---------------------------------------------------------------------------
--- 3. Customer cancellation of their own pending order.
---
---    Pending only: once the house starts processing, stock may already be
---    committed to a delivery and the customer must contact the house instead.
---    The core re-checks Pending under its row lock (p_only_pending = true), so a
---    status change that lands between this read and the lock still wins.
--- ---------------------------------------------------------------------------
-create or replace function public.cancel_my_order(
   p_order_id bigint,
   p_reason   text default null
 )
@@ -252,6 +212,10 @@ begin
     raise exception 'Order % not found', p_order_id;
   end if;
 
+  if public.is_manager_of(v_order.org_id) then
+    return public.cancel_order_core(p_order_id, p_reason, false);
+  end if;
+
   if v_order.customer_id is null or v_order.customer_id <> auth.uid() then
     raise exception 'Not authorized to cancel this order';
   end if;
@@ -267,11 +231,34 @@ begin
     );
   end if;
 
+  -- Pending only: once the house starts processing, stock may already be
+  -- committed to a delivery and the customer must contact the house instead.
   if v_status <> 'pending' then
     raise exception 'Only a pending order can be cancelled. Please contact the house for this order.';
   end if;
 
   return public.cancel_order_core(p_order_id, p_reason, true);
+end;
+$$;
+
+revoke all on function public.cancel_order(bigint, text) from public, anon;
+grant execute on function public.cancel_order(bigint, text) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 3. Older name kept as an alias, in case an older page still calls it.
+--    cancel_order() already applies the same owner and Pending checks.
+-- ---------------------------------------------------------------------------
+create or replace function public.cancel_my_order(
+  p_order_id bigint,
+  p_reason   text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+begin
+  return public.cancel_order(p_order_id, p_reason);
 end;
 $$;
 

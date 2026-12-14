@@ -15,18 +15,7 @@ const STATUS_TRACK = [
   { key: 'Completed', label: 'Completed' }
 ];
 
-/**
- * A missing cancel_my_order() is a deployment fact, not something a shopper can
- * act on, so it is replaced with a calm next step. Every other database error
- * is passed through: it already names the rule that was refused.
- */
-function cancelFailureMessage(message) {
-  const text = String(message || '');
-  if (/cancel_my_order|schema cache|does not exist|PGRST202|PGRST204|42703/i.test(text)) {
-    return 'Cancellation is not open yet. Please contact the house and we will help.';
-  }
-  return text || 'The order could not be cancelled. Please try again.';
-}
+const ORDER_COLUMNS = 'id, order_number, items, total_amount, status, created_at';
 
 function progressIndex(status) {
   if (status === 'Completed') return 2;
@@ -97,7 +86,7 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
 
       const { data: orderRows } = await supabase
         .from('orders')
-        .select('id, order_number, items, total_amount, status, created_at')
+        .select(ORDER_COLUMNS)
         .eq('customer_id', sessionUser.id)
         .order('created_at', { ascending: false });
 
@@ -267,40 +256,60 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
     onReviewSubmitted?.();
   };
 
-  // The same database rule as the manager screen: public.cancel_my_order()
+  // The same database rule as the manager screen: public.cancel_order()
   // restores stock exactly once and records the reason. Nothing is written
   // from the browser, so a retry cannot return the stock twice.
   const handleCancelOrder = async (order, reason) => {
-    const { data, error: cancelError } = await supabase.rpc('cancel_my_order', {
+    const { data, error: cancelError } = await supabase.rpc('cancel_order', {
       p_order_id: order.id,
       p_reason: reason || null
     });
 
-    if (cancelError) throw new Error(cancelFailureMessage(cancelError.message));
+    // The database message names the rule that was refused, so it is shown as
+    // it is. Only a missing message gets a plain fallback.
+    if (cancelError) {
+      throw new Error(cancelError.message || 'The order could not be cancelled. Please try again.');
+    }
 
     const label = order.order_number || `#${order.id}`;
+    const cancelled = {
+      status: data?.status || 'Cancelled',
+      cancelled_at: new Date().toISOString(),
+      cancellation_reason: reason || null
+    };
 
+    // The card turns to CANCELLED at once, without a page reload.
     setOrders((current) =>
-      current.map((row) =>
-        row.id === order.id
-          ? {
-              ...row,
-              status: data?.status || 'Cancelled',
-              cancelled_at: new Date().toISOString(),
-              cancellation_reason: reason || null
-            }
-          : row
-      )
+      current.map((row) => (row.id === order.id ? { ...row, ...cancelled } : row))
     );
 
-    flash(
-      data?.already_cancelled
-        ? `Order ${label} was already cancelled. Stock was not changed again.`
-        : `Order ${label} cancelled. ${data?.units_restored ?? 0} item(s) returned to stock.`
-    );
+    const confirmation = data?.already_cancelled
+      ? `Order ${label} was already cancelled. Stock was not changed again.`
+      : `Order ${label} cancelled. ${data?.units_restored ?? 0} item(s) returned to stock.`;
+
+    flash(confirmation);
+
+    // Read the order list back, so the card matches the row the database now
+    // holds. A read that lands before the commit must not undo the change.
+    if (user?.id) {
+      const { data: freshRows } = await supabase
+        .from('orders')
+        .select(ORDER_COLUMNS)
+        .eq('customer_id', user.id)
+        .order('created_at', { ascending: false });
+
+      if (freshRows) {
+        setOrders((current) => {
+          const previous = new Map(current.map((row) => [row.id, row]));
+          return freshRows.map((row) =>
+            row.id === order.id ? { ...previous.get(row.id), ...row, ...cancelled } : { ...previous.get(row.id), ...row }
+          );
+        });
+      }
+    }
 
     // The storefront catalogue still shows the old stock until it is refetched.
-    onOrderCancelled?.(data);
+    onOrderCancelled?.(data, confirmation);
   };
 
   const handleSaveProfile = async (event) => {

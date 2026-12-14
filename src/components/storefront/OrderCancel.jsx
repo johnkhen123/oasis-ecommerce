@@ -16,7 +16,7 @@ const OTHER = 'Another reason';
  *
  * The button only opens a small inline form; nothing is written until the
  * shopper confirms. onCancel(reason) is an async function from the account
- * panel that calls public.cancel_my_order() and refreshes the order list and
+ * panel that calls public.cancel_order() and refreshes the order list and
  * the catalogue. A rejected promise leaves the form open with the reason.
  */
 export default function OrderCancel({ orderLabel = 'this order', onCancel }) {

@@ -677,7 +677,12 @@ export default function CustomerShop({ onStaffAccess }) {
         open={accountOpen}
         onClose={() => setAccountOpen(false)}
         onReviewSubmitted={refreshReviews}
-        onOrderCancelled={fetchProducts}
+        // A cancelled order returns stock. Refetch the catalogue and show the
+        // confirmation in the page toast, which sits above the account drawer.
+        onOrderCancelled={(_result, message) => {
+          fetchProducts();
+          if (message) showToast(message);
+        }}
         onProfileResolved={({ name }) => {
           setProfileName(name);
         }}
