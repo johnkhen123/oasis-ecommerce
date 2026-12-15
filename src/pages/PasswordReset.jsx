@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { supabase } from '../supabaseClient';
+import BrandLogo from '../components/BrandLogo';
 
 /**
  * Landing screen for a Supabase password-recovery link.
@@ -50,9 +51,7 @@ export default function PasswordReset({ onDone }) {
     <div className="flex min-h-dvh w-full items-center justify-center bg-cream p-6">
       <div className="w-full max-w-md rounded-2xl border border-line bg-white p-8 shadow-float">
         <div className="mb-6 text-center">
-          <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-line bg-cream/70 font-display text-lg text-forest">
-            O
-          </span>
+          <BrandLogo variant="dark" size={48} className="mx-auto mb-4 block" />
           <h1 className="font-display text-2xl leading-tight text-ink">Choose a new password</h1>
           <p className="mt-1 text-xs leading-relaxed text-muted">
             Oasis House account security

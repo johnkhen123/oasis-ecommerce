@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CATEGORY_ORDER } from '../../lib/storefront';
 import { CloseIcon } from './icons';
 import { SECTION } from './styles';
+import BrandLogo from '../BrandLogo';
 
 const HELP = [
   { key: 'shipping', label: 'Payment & orders' },
@@ -37,7 +38,10 @@ export default function StoreFooter({ onNavigate, onOpenCategory, onOpenTrack, o
     <footer className="mt-auto border-t border-sand/70 bg-cream-deep/50">
       <div className={`${SECTION} grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]`}>
         <div>
-          <p className="font-display text-2xl tracking-[0.28em] text-forest">OASIS HOUSE</p>
+          <div className="flex items-center gap-3">
+            <BrandLogo variant="dark" size={40} className="h-10 w-10 shrink-0" />
+            <p className="font-display text-2xl tracking-[0.28em] text-forest">OASIS HOUSE</p>
+          </div>
           <p className="mt-4 max-w-xs text-[12px] leading-relaxed text-muted">
             A refreshing escape, dressed in warm neutrals and unhurried silhouettes. Considered
             pieces for everyday life and long holidays.

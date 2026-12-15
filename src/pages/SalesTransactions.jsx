@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import Icon from '../components/icons';
+import BrandLogo from '../components/BrandLogo';
 import {
   Modal,
   ErrorBanner,
@@ -400,9 +401,12 @@ function OrderDetailModal({ order, busy, onChangeStatus, onClose }) {
     >
       <div className="print-area space-y-5 text-sm">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
-          <div>
-            <h4 className="font-display text-lg tracking-[0.18em] text-ink">OASIS HOUSE</h4>
-            <p className="mt-0.5 text-xs text-muted">Clothing Organization</p>
+          <div className="flex items-center gap-3">
+            <BrandLogo variant="dark" size={40} className="h-10 w-10 shrink-0" />
+            <div>
+              <h4 className="font-display text-lg tracking-[0.18em] text-ink">OASIS HOUSE</h4>
+              <p className="mt-0.5 text-xs text-muted">Clothing Organization</p>
+            </div>
           </div>
           <div className="text-right text-xs text-muted">
             <p className="font-medium text-ink">{order.order_number || `#${order.id}`}</p>

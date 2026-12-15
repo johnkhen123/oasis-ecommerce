@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { recoveryRedirectTo } from '../lib/authRedirect';
 import { supabase } from '../supabaseClient';
+import BrandLogo from '../components/BrandLogo';
 
 /**
  * Supabase Auth returns its own technical messages. Map the ones a person can
@@ -86,9 +87,7 @@ export default function Login() {
     <div className="flex w-full flex-1 items-center justify-center overflow-y-auto bg-cream p-6">
       <div className="w-full max-w-md rounded-2xl border border-line bg-white p-8 shadow-float">
         <div className="mb-6 text-center">
-          <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-line bg-cream/70 font-display text-lg text-forest">
-            O
-          </span>
+          <BrandLogo variant="dark" size={48} className="mx-auto mb-4 block" />
           <h2 className="font-display text-2xl leading-tight text-ink">
             {resetMode ? 'Reset your password' : 'Clothing Manager Sign In'}
           </h2>

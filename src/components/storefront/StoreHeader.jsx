@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BagIcon, CloseIcon, HeartIcon, MenuIcon, SearchIcon, UserIcon } from './icons';
 import { SECTION } from './styles';
+import BrandLogo from '../BrandLogo';
 
 const NAV_ITEMS = [
   { key: 'home', label: 'Home' },
@@ -67,8 +68,9 @@ export default function StoreHeader({
             <button
               type="button"
               onClick={() => onNavigate('home')}
-              className="whitespace-nowrap font-display text-base tracking-[0.22em] text-forest sm:text-xl sm:tracking-[0.3em] lg:text-[22px]"
+              className="flex items-center gap-2 whitespace-nowrap font-display text-base tracking-[0.22em] text-forest sm:gap-2.5 sm:text-xl sm:tracking-[0.3em] lg:text-[22px]"
             >
+              <BrandLogo variant="dark" size={34} className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
               OASIS HOUSE
             </button>
           </div>
@@ -185,7 +187,10 @@ export default function StoreHeader({
           />
           <div className="absolute inset-y-0 left-0 flex w-[86%] max-w-xs flex-col bg-cream shadow-xl">
             <div className="flex items-center justify-between gap-3 border-b border-sand/70 px-5 py-4">
-              <span className="whitespace-nowrap font-display text-sm tracking-[0.16em] text-forest">OASIS HOUSE</span>
+              <span className="flex items-center gap-2 whitespace-nowrap font-display text-sm tracking-[0.16em] text-forest">
+                <BrandLogo variant="dark" size={28} className="h-7 w-7 shrink-0" />
+                OASIS HOUSE
+              </span>
               <button
                 type="button"
                 onClick={() => setMenuOpen(false)}

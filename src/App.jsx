@@ -3,6 +3,7 @@ import Sidebar from './components/Sidebar';
 import { NAV_LABELS } from './components/admin/navigation';
 import Header from './components/Header';
 import Icon from './components/icons';
+import BrandLogo from './components/BrandLogo';
 import { AdminFooter } from './components/ui';
 import ClothingDashboard from './pages/ClothingDashboard';
 import ProductCatalog from './pages/ProductCatalog';
@@ -76,6 +77,7 @@ export default function App() {
   if (loading || profileLoading) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center gap-3 bg-cream">
+        <BrandLogo variant="dark" size={52} />
         <p className="font-display text-2xl tracking-[0.22em] text-forest">OASIS HOUSE</p>
         <p className="text-xs tracking-wide text-muted">Checking your session…</p>
       </div>
@@ -97,6 +99,7 @@ export default function App() {
       {currentView === 'admin' && (
         <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 bg-forest-deep px-4 py-2.5 text-cream sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
+            <BrandLogo variant="light" size={30} className="h-[30px] w-[30px] shrink-0" />
             <span className="font-display text-base tracking-[0.24em] text-cream sm:text-lg">
               OASIS HOUSE
             </span>

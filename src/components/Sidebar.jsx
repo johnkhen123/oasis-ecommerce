@@ -1,5 +1,6 @@
 import React from 'react';
 import Icon from './icons';
+import BrandLogo from './BrandLogo';
 import { NAV_SECTIONS } from './admin/navigation';
 
 export default function Sidebar({ activeTab, setActiveTab, open = false, onClose }) {
@@ -22,9 +23,7 @@ export default function Sidebar({ activeTab, setActiveTab, open = false, onClose
       >
         <div className="flex items-start justify-between px-5 pb-4 pt-6">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full border border-cream/25 font-display text-lg text-cream">
-              O
-            </span>
+            <BrandLogo variant="light" size={40} className="h-10 w-10 shrink-0" />
             <div className="min-w-0">
               <p className="font-display text-[15px] leading-tight tracking-[0.2em] text-cream">OASIS HOUSE</p>
               <p className="mt-1 text-[9px] font-medium uppercase tracking-[0.22em] text-cream/40">
