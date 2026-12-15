@@ -29,7 +29,6 @@ export default function BrandLogo({
   const badge = isLight ? BRAND_COLORS.forest : BRAND_COLORS.creamSoft;
   const ink = isLight ? BRAND_COLORS.cream : BRAND_COLORS.forest;
   const edge = isLight ? BRAND_COLORS.cream : BRAND_COLORS.forest;
-  const halo = isLight ? BRAND_COLORS.forestDeep : BRAND_COLORS.creamSoft;
 
   return (
     <svg
@@ -47,27 +46,13 @@ export default function BrandLogo({
       <circle cx="32" cy="32" r="30.5" fill="none" stroke={edge} strokeWidth="0.6" opacity="0.14" />
       <circle cx="32" cy="3.7" r="1.05" fill={BRAND_COLORS.brass} />
       <circle cx="32" cy="60.3" r="1.05" fill={BRAND_COLORS.brass} />
-      <g stroke={ink} fill={ink}>
-        <ellipse cx="24.9" cy="32" rx="8.2" ry="10.2" fill="none" />
-        {/* Halo shapes override the stroke colour with the badge colour. */}
-        <g stroke={halo} fill={halo} strokeWidth="5.2" strokeLinejoin="miter">
-          <rect x="32.9" y="21.7" width="3" height="18.6" />
-          <rect x="30.1" y="21.9" width="8.6" height="1.6" />
-          <rect x="30.1" y="40.5" width="8.6" height="1.6" />
-          <rect x="43.3" y="21.7" width="3" height="18.6" />
-          <rect x="40.5" y="21.9" width="8.6" height="1.6" />
-          <rect x="40.5" y="40.5" width="8.6" height="1.6" />
-          <rect x="34" y="31.05" width="11.2" height="1.9" />
-        </g>
-        <g stroke="none">
-          <rect x="32.9" y="21.7" width="3" height="18.6" />
-          <rect x="30.1" y="21.9" width="8.6" height="1.6" />
-          <rect x="30.1" y="40.5" width="8.6" height="1.6" />
-          <rect x="43.3" y="21.7" width="3" height="18.6" />
-          <rect x="40.5" y="21.9" width="8.6" height="1.6" />
-          <rect x="40.5" y="40.5" width="8.6" height="1.6" />
-          <rect x="34" y="31.05" width="11.2" height="1.9" />
-        </g>
+      {/* O */}
+      <ellipse cx="23.5" cy="32" rx="6.8" ry="9.5" fill="none" stroke={ink} strokeWidth="3" />
+      {/* H */}
+      <g fill={ink}>
+        <rect x="38.2" y="22.5" width="2.8" height="19" />
+        <rect x="45.2" y="22.5" width="2.8" height="19" />
+        <rect x="40" y="31" width="8" height="2" />
       </g>
     </svg>
   );
