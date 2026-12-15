@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import Icon from '../components/icons';
 import TrendChart from '../components/admin/TrendChart';
+import NotifySupplierButton from '../components/admin/NotifySupplierButton';
 import {
   Modal,
   StatCard,
@@ -33,6 +34,7 @@ import {
   toDate
 } from '../lib/format';
 import { dashboardSnapshot } from '../lib/admin';
+import { canNotifySupplier } from '../lib/supplierNotify';
 
 const PERIODS = [
   { id: 'daily', label: 'Daily', hint: 'Last 14 days' },
@@ -137,20 +139,30 @@ export default function ClothingDashboard({ setActiveTab }) {
   const [rowBusy, setRowBusy] = useState(null);
   const [restockTarget, setRestockTarget] = useState(null);
   const [statusNotice, setStatusNotice] = useState('');
+  const [suppliers, setSuppliers] = useState([]);
+  const [orgName, setOrgName] = useState('Oasis House');
+  const [notifyNotice, setNotifyNotice] = useState('');
 
   const fetchDashboardData = useCallback(async () => {
     setLoading(true);
     setLoadError('');
 
     try {
-      const [orderResult, productResult, customerResult, supplierResult] = await Promise.all([
+      const [
+        orderResult,
+        productResult,
+        customerResult,
+        supplierResult,
+        supplierListResult,
+        orgResult
+      ] = await Promise.all([
         supabase
           .from('orders')
           .select('id, order_number, customer_name, customer_email, items, total_amount, status, created_at')
           .order('created_at', { ascending: false }),
         supabase
           .from('products')
-          .select('id, name, category, size, size_stocks, stock, price, status, archived_at, image_url')
+          .select('id, name, category, sku, size, size_stocks, stock, price, status, archived_at, image_url, supplier_id')
           .order('stock', { ascending: true }),
         supabase
           .from('profiles')
@@ -159,7 +171,12 @@ export default function ClothingDashboard({ setActiveTab }) {
         supabase
           .from('suppliers')
           .select('supplier_id', { count: 'exact', head: true })
-          .is('archived_at', null)
+          .is('archived_at', null),
+        supabase
+          .from('suppliers')
+          .select('supplier_id, supplier_name, email')
+          .order('supplier_name'),
+        supabase.from('organizations').select('name').limit(1).maybeSingle()
       ]);
 
       if (orderResult.error) throw orderResult.error;
@@ -182,6 +199,16 @@ export default function ClothingDashboard({ setActiveTab }) {
       } else {
         setSupplierCount(supplierResult.count ?? 0);
       }
+
+      // The supplier list feeds the Notify Supplier action on low-stock rows.
+      if (supplierListResult.error) {
+        console.warn('Could not load suppliers:', supplierListResult.error.message);
+        setSuppliers([]);
+      } else {
+        setSuppliers(supplierListResult.data || []);
+      }
+
+      if (!orgResult.error && orgResult.data?.name) setOrgName(orgResult.data.name);
     } catch (error) {
       console.error('Could not load dashboard data:', error.message);
       setLoadError(error.message);
@@ -267,6 +294,12 @@ export default function ClothingDashboard({ setActiveTab }) {
   const periodHint = PERIODS.find((p) => p.id === granularity)?.hint.toLowerCase() || '';
 
   const recentOrders = orders.slice(0, 6);
+
+  const supplierById = useMemo(() => {
+    const map = new Map();
+    suppliers.forEach((supplier) => map.set(supplier.supplier_id, supplier));
+    return map;
+  }, [suppliers]);
 
   return (
     <div className="space-y-6">
@@ -581,6 +614,12 @@ export default function ClothingDashboard({ setActiveTab }) {
           ) : null
         }
       >
+        {notifyNotice && (
+          <p role="status" className="mb-3 rounded-xl border border-sage/40 bg-forest-soft px-3.5 py-2.5 text-xs leading-relaxed text-forest">
+            {notifyNotice}
+          </p>
+        )}
+
         {loading ? (
           <div className="h-24 animate-pulse rounded-xl bg-cream/70" />
         ) : lowStock.length > 0 ? (
@@ -594,11 +633,21 @@ export default function ClothingDashboard({ setActiveTab }) {
                     {productSizeList(product).join(', ')}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <StatusPill status={Number(product.stock) === 0 ? 'Out of Stock' : 'Low Stock'} kind="stock" />
-                  <button type="button" onClick={() => setRestockTarget(product)} className={buttonClass.subtle}>
-                    Restock
-                  </button>
+                <div className="flex flex-wrap items-end gap-3">
+                  {canNotifySupplier(product) && supplierById.get(product.supplier_id) && (
+                    <NotifySupplierButton
+                      product={product}
+                      supplier={supplierById.get(product.supplier_id)}
+                      orgName={orgName}
+                      onNotice={setNotifyNotice}
+                    />
+                  )}
+                  <div className="flex items-center gap-2">
+                    <StatusPill status={Number(product.stock) === 0 ? 'Out of Stock' : 'Low Stock'} kind="stock" />
+                    <button type="button" onClick={() => setRestockTarget(product)} className={buttonClass.subtle}>
+                      Restock
+                    </button>
+                  </div>
                 </div>
               </li>
             ))}
