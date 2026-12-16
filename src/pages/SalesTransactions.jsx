@@ -381,6 +381,7 @@ export default function SalesTransactions() {
       {selectedOrder && (
         <OrderDetailModal
           order={selectedOrder}
+          paymentAvailable={paymentAvailable}
           busy={rowBusy === selectedOrder.id}
           onChangeStatus={(nextStatus) => changeStatus(selectedOrder, nextStatus)}
           onClose={() => setSelectedOrder(null)}
@@ -390,7 +391,7 @@ export default function SalesTransactions() {
   );
 }
 
-function OrderDetailModal({ order, busy, onChangeStatus, onClose }) {
+function OrderDetailModal({ order, paymentAvailable, busy, onChangeStatus, onClose }) {
   const payment = paymentStatusLabel(order);
   const items = Array.isArray(order.items) ? order.items : [];
   const itemCount = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
