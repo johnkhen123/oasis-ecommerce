@@ -8,6 +8,7 @@ import { CheckIcon, CloseIcon } from './icons';
 import OrderReviewTools from './OrderReviewTools';
 import OrderCancel from './OrderCancel';
 import GcashPaymentModal from './GcashPaymentModal';
+import OrderReceiptModal from './OrderReceiptModal';
 import { BUTTON, FIELD, LABEL } from './styles';
 
 const STATUS_TRACK = [
@@ -16,8 +17,34 @@ const STATUS_TRACK = [
   { key: 'Completed', label: 'Completed' }
 ];
 
-const BASE_ORDER_COLUMNS = 'id, order_number, items, total_amount, status, created_at';
-const ORDER_COLUMNS = `${BASE_ORDER_COLUMNS}, payment_status, payment_reference`;
+const BASE_ORDER_COLUMNS =
+  'id, order_number, items, total_amount, status, created_at, customer_name, customer_email, phone, address, payment_method';
+const PAYMENT_COLUMNS = 'payment_status, payment_reference, paid_at';
+const CANCEL_COLUMNS = 'cancelled_at, cancellation_reason';
+const ORDER_COLUMNS = `${BASE_ORDER_COLUMNS}, ${PAYMENT_COLUMNS}, ${CANCEL_COLUMNS}`;
+const ORDER_COLUMNS_WITH_PAYMENT = `${BASE_ORDER_COLUMNS}, ${PAYMENT_COLUMNS}`;
+const ORDER_COLUMNS_WITH_CANCEL = `${BASE_ORDER_COLUMNS}, ${CANCEL_COLUMNS}`;
+
+/** Load this customer's orders, dropping optional columns the database lacks. */
+async function fetchMyOrders(customerId) {
+  const columnSets = [
+    ORDER_COLUMNS,
+    ORDER_COLUMNS_WITH_PAYMENT,
+    ORDER_COLUMNS_WITH_CANCEL,
+    BASE_ORDER_COLUMNS
+  ];
+  let lastResult = null;
+  for (const columns of columnSets) {
+    const result = await supabase
+      .from('orders')
+      .select(columns)
+      .eq('customer_id', customerId)
+      .order('created_at', { ascending: false });
+    if (!result.error) return result;
+    lastResult = result;
+  }
+  return lastResult;
+}
 
 function progressIndex(status) {
   if (status === 'Completed') return 2;
@@ -41,6 +68,7 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [gcashOrder, setGcashOrder] = useState(null);
+  const [receiptOrder, setReceiptOrder] = useState(null);
 
   const [authMode, setAuthMode] = useState('signin');
   const [authName, setAuthName] = useState('');
@@ -87,20 +115,9 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
         address: profile?.address || meta.address || ''
       };
 
-      let { data: orderRows, error: ordersError } = await supabase
-        .from('orders')
-        .select(ORDER_COLUMNS)
-        .eq('customer_id', sessionUser.id)
-        .order('created_at', { ascending: false });
-
-      // payment_status / payment_reference arrive with migration 20261216000100.
-      if (ordersError) {
-        ({ data: orderRows } = await supabase
-          .from('orders')
-          .select(BASE_ORDER_COLUMNS)
-          .eq('customer_id', sessionUser.id)
-          .order('created_at', { ascending: false }));
-      }
+      // Payment and cancellation columns arrive with later migrations; the
+      // helper drops whichever group the database does not have yet.
+      const { data: orderRows } = await fetchMyOrders(sessionUser.id);
 
       // Reviews only exist once the proposed product_reviews migration is
       // applied. Until then the order history stays exactly as it was.
@@ -304,11 +321,7 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
     // Read the order list back, so the card matches the row the database now
     // holds. A read that lands before the commit must not undo the change.
     if (user?.id) {
-      const { data: freshRows } = await supabase
-        .from('orders')
-        .select(ORDER_COLUMNS)
-        .eq('customer_id', user.id)
-        .order('created_at', { ascending: false });
+      const { data: freshRows } = await fetchMyOrders(user.id);
 
       if (freshRows) {
         setOrders((current) => {
@@ -595,6 +608,7 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
                   <div className="space-y-4">
                     {orders.map((order) => {
                       const step = progressIndex(order.status);
+                      const paymentInfo = paymentStatusLabel(order);
                       return (
                         <article key={order.id} className="border border-sand/70 p-4">
                           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -610,11 +624,18 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
                               </span>
                               {String(order.payment_method || '').toLowerCase() === 'gcash' && order.status !== 'Cancelled' && (
                                 <span
-                                  className={`rounded-full border px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] ${paymentToneClass(paymentStatusLabel(order).tone)}`}
+                                  className={`rounded-full border px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] ${paymentToneClass(paymentInfo.tone)}`}
                                 >
-                                  {paymentStatusLabel(order).label}
+                                  {paymentInfo.label}
                                 </span>
                               )}
+                              <button
+                                type="button"
+                                onClick={() => setReceiptOrder(order)}
+                                className="border border-forest/25 px-2.5 py-1 text-[9px] uppercase tracking-[0.14em] text-forest transition hover:border-forest"
+                              >
+                                View receipt
+                              </button>
                             </div>
                           </div>
 
@@ -742,6 +763,14 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
           )}
         </div>
       </div>
+
+      {receiptOrder && (
+        <OrderReceiptModal
+          order={receiptOrder}
+          customer={profileData}
+          onClose={() => setReceiptOrder(null)}
+        />
+      )}
 
       {gcashOrder && (
         <GcashPaymentModal
