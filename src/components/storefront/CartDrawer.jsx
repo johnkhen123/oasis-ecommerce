@@ -30,7 +30,7 @@ function CartThumb({ src, alt }) {
 
 const PAYMENT_METHODS = [
   { value: 'COD', title: 'Cash on delivery', copy: 'Pay when your parcel arrives' },
-  { value: 'GCash', title: 'GCash', copy: 'Settle the balance on delivery' }
+  { value: 'GCash', title: 'GCash', copy: 'Pay instantly via GCash e-wallet' }
 ];
 
 export default function CartDrawer({
@@ -95,16 +95,39 @@ export default function CartDrawer({
                   <CheckIcon className="h-5 w-5" />
                 </span>
                 <h3 className="mt-4 font-display text-2xl text-forest">
-                  {confirmation.duplicate ? 'Order already placed' : 'Thank you for your order'}
+                  {confirmation.duplicate
+                    ? 'Order already placed'
+                    : confirmation.paymentStatus === 'Awaiting confirmation'
+                      ? 'Order saved — awaiting GCash payment'
+                      : 'Thank you for your order'}
                 </h3>
                 <p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed text-ink/70">
                   {confirmation.duplicate
                     ? 'This checkout was retried, so the original order was returned instead of placing a second one.'
-                    : 'We have received your order and will prepare it shortly. Keep your order number for tracking.'}
+                    : confirmation.paymentStatus === 'Awaiting confirmation'
+                      ? 'Your GCash payment was not completed. The order stays Awaiting confirmation. You can retry or cancel it from your orders.'
+                      : 'We have received your order and will prepare it shortly. Keep your order number for tracking.'}
                 </p>
                 <p className="mt-5 text-[11px] uppercase tracking-[0.16em] text-muted">Order number</p>
                 <p className="mt-1 font-display text-xl text-forest">{confirmation.orderNumber}</p>
                 <p className="mt-1 text-sm text-forest">{formatCurrency(confirmation.total)}</p>
+                {confirmation.paymentStatus && (
+                  <span
+                    className={`mt-4 inline-flex rounded-full border px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] ${
+                      confirmation.paymentStatus === 'Settled'
+                        ? 'border-sage/40 bg-forest-soft text-forest'
+                        : 'border-ochre/20 bg-ochre-soft text-ochre'
+                    }`}
+                  >
+                    {confirmation.paymentStatus}
+                  </span>
+                )}
+                {confirmation.paymentReference && (
+                  <div className="mt-4 border-t border-sand/60 pt-3">
+                    <p className="text-[10px] uppercase tracking-[0.16em] text-muted">GCash reference number</p>
+                    <p className="mt-1 font-mono text-sm text-forest">{confirmation.paymentReference}</p>
+                  </div>
+                )}
               </div>
 
               <button type="button" onClick={onTrackOrder} className={`${BUTTON} w-full`}>

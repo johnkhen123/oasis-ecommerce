@@ -44,6 +44,8 @@ const DATE_FILTERS = [
 const ORDER_COLUMNS =
   'id, order_number, customer_name, customer_email, phone, address, payment_method, items, total_amount, status, created_at';
 const ORDER_COLUMNS_WITH_CANCELLATION = `${ORDER_COLUMNS}, cancelled_at, cancellation_reason`;
+const PAYMENT_COLUMNS = 'payment_status, payment_reference, paid_at';
+const ORDER_COLUMNS_FULL = `${ORDER_COLUMNS_WITH_CANCELLATION}, ${PAYMENT_COLUMNS}`;
 
 export default function SalesTransactions() {
   const [orders, setOrders] = useState([]);
@@ -58,6 +60,7 @@ export default function SalesTransactions() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [auditAvailable, setAuditAvailable] = useState(true);
+  const [paymentAvailable, setPaymentAvailable] = useState(true);
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -65,8 +68,19 @@ export default function SalesTransactions() {
 
     let { data, error } = await supabase
       .from('orders')
-      .select(ORDER_COLUMNS_WITH_CANCELLATION)
+      .select(ORDER_COLUMNS_FULL)
       .order('id', { ascending: false });
+
+    // The GCash payment columns arrive with migration 20261216000100.
+    if (error && /payment_status|payment_reference|paid_at|column .* does not exist|schema cache/i.test(error.message)) {
+      setPaymentAvailable(false);
+      ({ data, error } = await supabase
+        .from('orders')
+        .select(ORDER_COLUMNS_WITH_CANCELLATION)
+        .order('id', { ascending: false }));
+    } else if (!error) {
+      setPaymentAvailable(true);
+    }
 
     // The cancellation audit columns arrive with migration 20261207000100.
     // Until it is applied, PostgREST rejects the whole column list; retry with
@@ -431,7 +445,9 @@ function OrderDetailModal({ order, busy, onChangeStatus, onClose }) {
               </span>
             </div>
             <p className="mt-2 text-[10px] leading-relaxed text-muted/80">
-              Payment state is derived from the order status; there is no payment gateway.
+              {paymentAvailable
+                ? 'Payment status is recorded when a GCash payment is confirmed.'
+                : 'Payment state is derived from the order status; there is no payment gateway.'}
             </p>
           </div>
         </div>
@@ -475,6 +491,12 @@ function OrderDetailModal({ order, busy, onChangeStatus, onClose }) {
 
         <div className="flex flex-col items-end gap-1 border-t border-line pt-3">
           <p className="text-xs text-muted">{itemCount} item(s)</p>
+          {order.payment_reference && (
+            <p className="text-[11px] text-muted">
+              GCash reference: <span className="font-mono text-ink">{order.payment_reference}</span>
+              {order.paid_at ? ` · ${formatDateTime(order.paid_at)}` : ''}
+            </p>
+          )}
           <p className="font-display text-2xl leading-none text-ink">{formatCurrency(order.total_amount)}</p>
           <p className="text-[10px] uppercase tracking-[0.16em] text-muted">Total</p>
         </div>

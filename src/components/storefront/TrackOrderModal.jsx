@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { formatCurrency, formatDateTime } from '../../lib/format';
+import { formatCurrency, formatDateTime, paymentStatusLabel, paymentToneClass } from '../../lib/format';
 import { CloseIcon } from './icons';
 import { BUTTON, FIELD, LABEL } from './styles';
 
@@ -107,7 +107,20 @@ export default function TrackOrderModal({
                 </p>
                 <p>
                   <span className="text-forest">Payment:</span> {result.payment_method}
+                  {result.payment_method && (
+                    <span
+                      className={`ml-2 inline-flex rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] ${paymentToneClass(paymentStatusLabel(result).tone)}`}
+                    >
+                      {paymentStatusLabel(result).label}
+                    </span>
+                  )}
                 </p>
+                {result.payment_reference && (
+                  <p>
+                    <span className="text-forest">GCash reference:</span>{' '}
+                    <span className="font-mono">{result.payment_reference}</span>
+                  </p>
+                )}
                 <p>
                   <span className="text-forest">Total:</span> {formatCurrency(result.total_amount)}
                 </p>

@@ -27,6 +27,7 @@ import AccountPanel from '../components/storefront/AccountPanel';
 import TrackOrderModal from '../components/storefront/TrackOrderModal';
 import CheckoutAuthModal from '../components/storefront/CheckoutAuthModal';
 import CheckoutDetailsModal from '../components/storefront/CheckoutDetailsModal';
+import GcashPaymentModal from '../components/storefront/GcashPaymentModal';
 import { CHECKOUT_PENDING_KEY } from '../lib/cart';
 
 const EMPTY_FILTERS = { search: '', category: 'All', maxPrice: '', sortBy: 'featured', size: 'All' };
@@ -78,6 +79,7 @@ export default function CustomerShop({ onStaffAccess }) {
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
   const [orderConfirmation, setOrderConfirmation] = useState(null);
+  const [gcashOrder, setGcashOrder] = useState(null);
 
   const [trackingId, setTrackingId] = useState('');
   const [trackingEmail, setTrackingEmail] = useState('');
@@ -371,12 +373,24 @@ export default function CustomerShop({ onStaffAccess }) {
           .eq('id', session.user.id);
       }
 
+      const total = Number(data.total_amount) || 0;
+      const isGcash = String(method || '').toLowerCase() === 'gcash';
+      const duplicate = Boolean(data.duplicate);
+
       setOrderConfirmation({
         orderId: data.order_id,
         orderNumber: data.order_number,
-        total: Number(data.total_amount) || 0,
-        duplicate: Boolean(data.duplicate)
+        total,
+        duplicate,
+        paymentMethod: method,
+        paymentStatus: isGcash && !duplicate ? 'Awaiting confirmation' : null,
+        paymentReference: null
       });
+
+      // A new GCash order opens the payment portal before the thank-you screen.
+      if (isGcash && !duplicate) {
+        setGcashOrder({ orderId: data.order_id, orderNumber: data.order_number, total });
+      }
       setTrackingId(String(data.order_id));
       setTrackingEmail(orderEmail);
       setTrackingResult(null);
@@ -660,6 +674,26 @@ export default function CustomerShop({ onStaffAccess }) {
           onClose={() => setAuthGateOpen(false)}
           onAuthenticated={handleCheckoutAuthenticated}
           prefill={delivery}
+        />
+      )}
+
+      {gcashOrder && (
+        <GcashPaymentModal
+          order={gcashOrder}
+          defaultPhone={delivery.phone}
+          onCancel={() => setGcashOrder(null)}
+          onPaid={({ reference }) => {
+            setGcashOrder(null);
+            setOrderConfirmation((current) =>
+              current
+                ? {
+                    ...current,
+                    paymentStatus: 'Settled',
+                    paymentReference: reference
+                  }
+                : current
+            );
+          }}
         />
       )}
 

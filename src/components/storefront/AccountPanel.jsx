@@ -2,11 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { useAuth } from '../../lib/auth';
 import { recoveryRedirectTo } from '../../lib/authRedirect';
-import { formatCurrency, formatDateTime, initials } from '../../lib/format';
+import { formatCurrency, formatDateTime, initials, paymentStatusLabel, paymentToneClass } from '../../lib/format';
 import { confirmOrderReceipt, fetchMyReviews, submitProductReview } from '../../lib/reviews';
 import { CheckIcon, CloseIcon } from './icons';
 import OrderReviewTools from './OrderReviewTools';
 import OrderCancel from './OrderCancel';
+import GcashPaymentModal from './GcashPaymentModal';
 import { BUTTON, FIELD, LABEL } from './styles';
 
 const STATUS_TRACK = [
@@ -15,7 +16,8 @@ const STATUS_TRACK = [
   { key: 'Completed', label: 'Completed' }
 ];
 
-const ORDER_COLUMNS = 'id, order_number, items, total_amount, status, created_at';
+const BASE_ORDER_COLUMNS = 'id, order_number, items, total_amount, status, created_at';
+const ORDER_COLUMNS = `${BASE_ORDER_COLUMNS}, payment_status, payment_reference`;
 
 function progressIndex(status) {
   if (status === 'Completed') return 2;
@@ -38,6 +40,7 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [gcashOrder, setGcashOrder] = useState(null);
 
   const [authMode, setAuthMode] = useState('signin');
   const [authName, setAuthName] = useState('');
@@ -84,11 +87,20 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
         address: profile?.address || meta.address || ''
       };
 
-      const { data: orderRows } = await supabase
+      let { data: orderRows, error: ordersError } = await supabase
         .from('orders')
         .select(ORDER_COLUMNS)
         .eq('customer_id', sessionUser.id)
         .order('created_at', { ascending: false });
+
+      // payment_status / payment_reference arrive with migration 20261216000100.
+      if (ordersError) {
+        ({ data: orderRows } = await supabase
+          .from('orders')
+          .select(BASE_ORDER_COLUMNS)
+          .eq('customer_id', sessionUser.id)
+          .order('created_at', { ascending: false }));
+      }
 
       // Reviews only exist once the proposed product_reviews migration is
       // applied. Until then the order history stays exactly as it was.
@@ -592,10 +604,25 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
                               </p>
                               <p className="mt-0.5 text-[10px] text-muted/80">{formatDateTime(order.created_at)}</p>
                             </div>
-                            <span className="border border-sand px-2.5 py-1 text-[9px] uppercase tracking-[0.14em] text-forest">
-                              {order.status || 'Pending'}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="border border-sand px-2.5 py-1 text-[9px] uppercase tracking-[0.14em] text-forest">
+                                {order.status || 'Pending'}
+                              </span>
+                              {String(order.payment_method || '').toLowerCase() === 'gcash' && order.status !== 'Cancelled' && (
+                                <span
+                                  className={`rounded-full border px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] ${paymentToneClass(paymentStatusLabel(order).tone)}`}
+                                >
+                                  {paymentStatusLabel(order).label}
+                                </span>
+                              )}
+                            </div>
                           </div>
+
+                          {order.payment_reference && (
+                            <p className="mt-2 text-[10px] text-muted">
+                              GCash reference: <span className="font-mono text-forest">{order.payment_reference}</span>
+                            </p>
+                          )}
 
                           {step >= 0 ? (
                             <div className="mt-4 flex items-center gap-1.5">
@@ -631,6 +658,26 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
                               )}
                             </div>
                           )}
+
+                          {String(order.status || '').trim().toLowerCase() === 'pending' &&
+                            String(order.payment_method || '').toLowerCase() === 'gcash' &&
+                            paymentStatusLabel(order).label === 'Awaiting confirmation' && (
+                              <div className="mt-3 border-t border-sand/60 pt-3">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setGcashOrder({
+                                      orderId: order.id,
+                                      orderNumber: order.order_number || `ORD-${String(order.id).padStart(5, '0')}`,
+                                      total: Number(order.total_amount) || 0
+                                    })
+                                  }
+                                  className="border border-[#007DFE] bg-[#007DFE] px-3 py-2 text-[9px] uppercase tracking-[0.14em] text-white transition hover:brightness-95"
+                                >
+                                  Pay with GCash
+                                </button>
+                              </div>
+                            )}
 
                           {String(order.status || '').trim().toLowerCase() === 'pending' && (
                             <OrderCancel
@@ -695,6 +742,25 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
           )}
         </div>
       </div>
+
+      {gcashOrder && (
+        <GcashPaymentModal
+          order={gcashOrder}
+          defaultPhone={profileData?.phone || ''}
+          onCancel={() => setGcashOrder(null)}
+          onPaid={({ reference }) => {
+            setOrders((current) =>
+              current.map((row) =>
+                row.id === gcashOrder.orderId
+                  ? { ...row, payment_status: 'Settled', payment_reference: reference }
+                  : row
+              )
+            );
+            setGcashOrder(null);
+            flash('GCash payment confirmed. Your order is settled.');
+          }}
+        />
+      )}
     </div>
   );
 }

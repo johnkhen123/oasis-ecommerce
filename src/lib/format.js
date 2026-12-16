@@ -84,7 +84,9 @@ export function orderStatusClass(status) {
 export function paymentStatusLabel(order) {
   if (!order) return { label: 'Unknown', tone: 'slate' };
   if (order.status === 'Cancelled') return { label: 'Void', tone: 'rose' };
-  if (order.status === 'Completed') return { label: 'Settled', tone: 'emerald' };
+  if (order.payment_status === 'Settled' || order.status === 'Completed') {
+    return { label: 'Settled', tone: 'emerald' };
+  }
   if ((order.payment_method || '').toUpperCase() === 'COD') {
     return { label: 'Due on delivery', tone: 'amber' };
   }
