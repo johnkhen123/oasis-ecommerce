@@ -177,8 +177,12 @@ begin
     'payment_method',    v_row.payment_method,
     'payment_status',    v_row.payment_status,
     'payment_reference', v_row.payment_reference,
+    'paid_at',           v_row.paid_at,
+    'phone',             v_row.phone,
     'address',           v_row.address,
     'items',             v_row.items,
+    'cancelled_at',      v_row.cancelled_at,
+    'cancellation_reason', v_row.cancellation_reason,
     'created_at',        v_row.created_at
   );
 end;

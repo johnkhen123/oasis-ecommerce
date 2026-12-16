@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { formatCurrency, formatDateTime, paymentStatusLabel, paymentToneClass } from '../../lib/format';
 import { CloseIcon } from './icons';
 import { BUTTON, FIELD, LABEL } from './styles';
+import OrderReceiptModal from './OrderReceiptModal';
 
 export default function TrackOrderModal({
   open,
@@ -15,6 +16,8 @@ export default function TrackOrderModal({
   result,
   error
 }) {
+  const [receiptOpen, setReceiptOpen] = useState(false);
+
   useEffect(() => {
     if (!open) return undefined;
     const onKeyDown = (event) => {
@@ -96,17 +99,26 @@ export default function TrackOrderModal({
                   </p>
                   <p className="mt-0.5 text-[10px] text-muted/80">{formatDateTime(result.created_at)}</p>
                 </div>
-                <span className="border border-sand px-2.5 py-1 text-[9px] uppercase tracking-[0.14em] text-forest">
-                  {result.status || 'Pending'}
-                </span>
+                <div className="flex flex-col items-end gap-1.5">
+                  <span className="border border-sand px-2.5 py-1 text-[9px] uppercase tracking-[0.14em] text-forest">
+                    {result.status || 'Pending'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setReceiptOpen(true)}
+                    className="border border-forest/25 px-2.5 py-1 text-[9px] uppercase tracking-[0.14em] text-forest transition hover:border-forest"
+                  >
+                    View receipt
+                  </button>
+                </div>
               </div>
 
               <div className="mt-4 space-y-1.5 text-[11px] leading-relaxed text-muted">
                 <p>
-                  <span className="text-forest">Delivering to:</span> {result.address}
+                  <span className="text-forest">Delivering to:</span> {result.address || '—'}
                 </p>
                 <p>
-                  <span className="text-forest">Payment:</span> {result.payment_method}
+                  <span className="text-forest">Payment:</span> {result.payment_method || '—'}
                   {result.payment_method && (
                     <span
                       className={`ml-2 inline-flex rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] ${paymentToneClass(paymentStatusLabel(result).tone)}`}
@@ -121,11 +133,20 @@ export default function TrackOrderModal({
                     <span className="font-mono">{result.payment_reference}</span>
                   </p>
                 )}
+                {result.paid_at && (
+                  <p>
+                    <span className="text-forest">Paid:</span> {formatDateTime(result.paid_at)}
+                  </p>
+                )}
                 <p>
                   <span className="text-forest">Total:</span> {formatCurrency(result.total_amount)}
                 </p>
               </div>
             </div>
+          )}
+
+          {receiptOpen && result && (
+            <OrderReceiptModal order={result} onClose={() => setReceiptOpen(false)} />
           )}
         </div>
       </div>
