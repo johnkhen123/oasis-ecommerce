@@ -12,6 +12,7 @@ import Suppliers from './pages/Suppliers';
 import SalesTransactions from './pages/SalesTransactions';
 import Customers from './pages/Customers';
 import Reports from './pages/Reports';
+import OlapCube from './pages/OlapCube';
 import CustomerShop from './pages/CustomerShop';
 import Login from './pages/Login';
 import PasswordReset from './pages/PasswordReset';
@@ -55,6 +56,8 @@ export default function App() {
         return <Customers />;
       case 'reports':
         return <Reports />;
+      case 'olap':
+        return <OlapCube />;
       default:
         return <ClothingDashboard setActiveTab={setActiveTab} />;
     }

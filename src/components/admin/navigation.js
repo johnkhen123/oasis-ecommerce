@@ -22,7 +22,10 @@ export const NAV_SECTIONS = [
   },
   {
     label: 'Insights',
-    items: [{ id: 'reports', label: 'Reports', icon: 'chart' }]
+    items: [
+      { id: 'reports', label: 'Reports', icon: 'chart' },
+      { id: 'olap', label: 'OLAP Cube', icon: 'cube' }
+    ]
   }
 ];
 
