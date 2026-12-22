@@ -78,6 +78,37 @@ function toNumber(value) {
   return Number.isFinite(n) ? n : 0;
 }
 
+// A missing, null, zero or non-numeric cost price means the product has no
+// usable cost. Such lines add zero to COGS and are reported below the matrix.
+function hasCostPrice(value) {
+  if (value === null || value === undefined || value === '') return false;
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0;
+}
+
+function costPriceOf(...candidates) {
+  for (const candidate of candidates) {
+    if (hasCostPrice(candidate)) return Number(candidate);
+  }
+  return 0;
+}
+
+function productIdOf(source) {
+  if (!source || typeof source !== 'object') return null;
+  const raw = source.product_id ?? source.id;
+  if (raw === null || raw === undefined || raw === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
+function findSnapshotMatch(snapshot, name) {
+  const target = String(name ?? '').trim().toLowerCase();
+  if (!target) return null;
+  return (
+    snapshot.find((item) => String(item?.name ?? '').trim().toLowerCase() === target) || null
+  );
+}
+
 function toDate(value) {
   if (!value) return null;
   const date = new Date(value);
@@ -169,10 +200,21 @@ function buildCubeRows(orders, orderItems, products) {
 
     if (lines && lines.length > 0) {
       for (const line of lines) {
-        const product = productById.get(Number(line.product_id));
+        // order_items.product_id is the primary join. When a legacy line lost
+        // its product_id (ON DELETE SET NULL), recover the id from the order
+        // snapshot by product name so the cost join still works.
+        let product = null;
+        const directId = productIdOf({ product_id: line.product_id });
+        if (directId !== null) product = productById.get(directId) || null;
+        if (!product) {
+          const snapshotMatch = findSnapshotMatch(snapshot, line.name);
+          const fallbackId = productIdOf(snapshotMatch);
+          if (fallbackId !== null) product = productById.get(fallbackId) || null;
+        }
         const quantity = Math.max(0, toNumber(line.quantity));
         const unitPrice = toNumber(line.unit_price ?? product?.price);
-        const unitCost = toNumber(product?.cost_price);
+        const rawCost = product?.cost_price ?? line?.cost_price;
+        const unitCost = costPriceOf(rawCost);
         const revenue = quantity * unitPrice;
         const cogs = quantity * unitCost;
         facts.push({
@@ -181,16 +223,30 @@ function buildCubeRows(orders, orderItems, products) {
           category: categoryOf(product, null),
           quantity,
           revenue,
-          cogs
+          cogs,
+          costMissing: quantity > 0 && !hasCostPrice(rawCost)
         });
       }
     } else if (snapshot.length > 0) {
       for (const item of snapshot) {
         if (!item || typeof item !== 'object') continue;
-        const product = productById.get(Number(item.id ?? item.product_id));
+        const product = (() => {
+          const id = productIdOf(item);
+          if (id !== null) {
+            const match = productById.get(id);
+            if (match) return match;
+          }
+          const byName = [...productById.values()].find(
+            (candidate) =>
+              String(candidate?.name ?? '').trim().toLowerCase() ===
+              String(item.name ?? '').trim().toLowerCase()
+          );
+          return byName || null;
+        })();
         const quantity = Math.max(0, toNumber(item.quantity));
         const unitPrice = toNumber(item.price ?? item.unit_price ?? product?.price);
-        const unitCost = toNumber(product?.cost_price);
+        const rawCost = product?.cost_price ?? item?.cost_price;
+        const unitCost = costPriceOf(rawCost);
         const revenue = quantity * unitPrice;
         const cogs = quantity * unitCost;
         facts.push({
@@ -199,7 +255,8 @@ function buildCubeRows(orders, orderItems, products) {
           category: categoryOf(product, item),
           quantity,
           revenue,
-          cogs
+          cogs,
+          costMissing: quantity > 0 && !hasCostPrice(rawCost)
         });
       }
     } else {
@@ -211,7 +268,8 @@ function buildCubeRows(orders, orderItems, products) {
         category: 'Uncategorized',
         quantity: 0,
         revenue: toNumber(order.total_amount),
-        cogs: 0
+        cogs: 0,
+        costMissing: false
       });
     }
   }
@@ -437,6 +495,12 @@ export default function OlapCube() {
   const intersectionLabel = `${axisTitle(rowAxis, timeLevel)} × ${axisTitle(colAxis, timeLevel)} · ${measure.title}`;
 
   const cellValue = (agg) => formatMeasure(measureValue(agg, measure.id), measure);
+  const cardValue = (item) => formatMeasure(measureValue(cube.grand, item.id), item);
+
+  const missingCostLines = useMemo(
+    () => filteredFacts.filter((fact) => fact.costMissing).length,
+    [filteredFacts]
+  );
   const rowLabel = (key) => dimensionLabel(key, rowAxis, timeLevel);
   const colLabel = (key) => dimensionLabel(key, colAxis, timeLevel);
 
@@ -572,7 +636,7 @@ export default function OlapCube() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-7">
         {MEASURES.map((item) => {
           const active = item.id === measureId;
-          const total = cellValue(cube.grand);
+          const total = cardValue(item);
           return (
             <button
               key={item.id}
@@ -803,6 +867,14 @@ export default function OlapCube() {
               </tfoot>
             </table>
           </div>
+        )}
+        {missingCostLines > 0 && (
+          <p className="mt-3 border-l-2 border-sand-deep pl-2.5 text-[11px] leading-relaxed text-muted">
+            COGS note: {formatNumber(missingCostLines)} sold{' '}
+            {missingCostLines === 1 ? 'line has' : 'lines have'} no product cost price, so COGS
+            counts {'₱'}0.00 for {missingCostLines === 1 ? 'it' : 'them'}. Set the cost price in the
+            product catalogue to include these lines in COGS, gross profit, and profit margin.
+          </p>
         )}
       </Panel>
 
