@@ -109,8 +109,12 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
 
       const meta = sessionUser.user_metadata || {};
       const resolved = {
-        name: profile?.full_name || meta.full_name || sessionUser.email.split('@')[0],
-        email: profile?.email || sessionUser.email,
+        name:
+          profile?.full_name ||
+          meta.full_name ||
+          String(sessionUser.email || '').split('@')[0] ||
+          'Customer',
+        email: profile?.email || sessionUser.email || '',
         phone: profile?.phone || meta.phone || '',
         address: profile?.address || meta.address || ''
       };

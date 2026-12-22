@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import {
   Modal,
@@ -1074,6 +1074,11 @@ function RestockDialog({ supplier, products, onClose, onDone }) {
   const [deliveryRef, setDeliveryRef] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // A delivery is written line by line, and each line is two requests. If a
+  // later line fails, a retry must not add stock or a cost twice for the lines
+  // that already succeeded, so the finished work is remembered by line key.
+  const stockDoneRef = useRef(new Set());
+  const costDoneRef = useRef(new Set());
 
   const productById = useMemo(() => {
     const map = new Map();
@@ -1124,7 +1129,7 @@ function RestockDialog({ supplier, products, onClose, onDone }) {
         setError(`The unit cost for ${product.name} must be 0 or more.`);
         return;
       }
-      parsed.push({ product, quantity, size: line.size || null, cost });
+      parsed.push({ key: line.key, product, quantity, size: line.size || null, cost });
     }
 
     const noteParts = [`Supplier restock — ${supplier.supplier_name}`];
@@ -1133,30 +1138,38 @@ function RestockDialog({ supplier, products, onClose, onDone }) {
 
     setBusy(true);
     for (const item of parsed) {
-      const { error: rpcError } = await supabase.rpc('adjust_stock', {
-        p_product_id: Number(item.product.id),
-        p_delta: item.quantity,
-        p_size: item.size,
-        p_reason: 'restock',
-        p_note: note
-      });
+      if (!stockDoneRef.current.has(item.key)) {
+        const { error: rpcError } = await supabase.rpc('adjust_stock', {
+          p_product_id: Number(item.product.id),
+          p_delta: item.quantity,
+          p_size: item.size,
+          p_reason: 'restock',
+          p_note: note
+        });
 
-      if (rpcError) {
-        setBusy(false);
-        setError(`${item.product.name}: ${rpcError.message}`);
-        return;
+        if (rpcError) {
+          setBusy(false);
+          setError(`${item.product.name}: ${rpcError.message} Retry only adds the lines that are still unsaved.`);
+          return;
+        }
+
+        stockDoneRef.current.add(item.key);
       }
 
-      if (item.cost !== null) {
+      if (item.cost !== null && !costDoneRef.current.has(item.key)) {
         const { error: costError } = await supabase
           .from('products')
           .update({ cost_price: item.cost })
           .eq('id', item.product.id);
         if (costError) {
           setBusy(false);
-          setError(`Stock saved, but the unit cost for ${item.product.name} failed: ${costError.message}`);
+          setError(
+            `Stock saved, but the unit cost for ${item.product.name} failed: ${costError.message}. ` +
+              'A retry will not add the stock again.'
+          );
           return;
         }
+        costDoneRef.current.add(item.key);
       }
     }
 

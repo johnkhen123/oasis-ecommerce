@@ -66,7 +66,7 @@ export default function ProductCatalog() {
     const { data, error } = await supabase
       .from('products')
       .select(
-        'id, name, category, size, size_stocks, color, price, stock, status, image_url, supplier_id, sku, description, archived_at, created_at'
+        'id, name, category, size, size_stocks, color, price, cost_price, stock, status, image_url, supplier_id, sku, description, archived_at, created_at'
       )
       .order('id', { ascending: false });
 
@@ -196,6 +196,7 @@ export default function ProductCatalog() {
       size_stocks: savedItem.size_stocks,
       color: savedItem.color,
       price: savedItem.price,
+      cost_price: savedItem.cost_price ?? null,
       stock: savedItem.stock,
       status: savedItem.status,
       image_url: savedItem.image_url,

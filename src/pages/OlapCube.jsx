@@ -204,10 +204,11 @@ function buildCubeRows(orders, orderItems, products) {
         // its product_id (ON DELETE SET NULL), recover the id from the order
         // snapshot by product name so the cost join still works.
         let product = null;
+        let snapshotMatch = null;
         const directId = productIdOf({ product_id: line.product_id });
         if (directId !== null) product = productById.get(directId) || null;
         if (!product) {
-          const snapshotMatch = findSnapshotMatch(snapshot, line.name);
+          snapshotMatch = findSnapshotMatch(snapshot, line.name);
           const fallbackId = productIdOf(snapshotMatch);
           if (fallbackId !== null) product = productById.get(fallbackId) || null;
         }
@@ -220,7 +221,9 @@ function buildCubeRows(orders, orderItems, products) {
         facts.push({
           ...base,
           product: String(line.name || product?.name || 'Unassigned').trim() || 'Unassigned',
-          category: categoryOf(product, null),
+          // The order snapshot still names the category when the product row
+          // is gone, so a legacy line is not filed as Uncategorized.
+          category: categoryOf(product, snapshotMatch),
           quantity,
           revenue,
           cogs,

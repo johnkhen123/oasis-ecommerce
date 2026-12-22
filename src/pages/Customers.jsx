@@ -345,6 +345,9 @@ function summarise({ key, type, name, email, phone, address, joinedAt, orders })
     joinedAt,
     orders: sorted,
     orderCount: sorted.length,
+    // The spend and the average count only orders that count as a sale, so a
+    // cancelled order never lowers the average order value.
+    salesCount: valid.length,
     spent: valid.reduce((sum, order) => sum + Number(order.total_amount || 0), 0),
     lastOrder: sorted[0]?.created_at || null
   };
@@ -377,7 +380,7 @@ function CustomerDetail({ customer, onClose }) {
           <MiniStat label="Last order" value={customer.lastOrder ? formatDate(customer.lastOrder) : '—'} />
           <MiniStat
             label="Average"
-            value={formatCurrency(customer.orderCount > 0 ? customer.spent / customer.orderCount : 0)}
+            value={formatCurrency(customer.salesCount > 0 ? customer.spent / customer.salesCount : 0)}
           />
         </div>
       </div>

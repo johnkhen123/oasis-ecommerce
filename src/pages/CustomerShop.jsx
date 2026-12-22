@@ -193,13 +193,13 @@ export default function CustomerShop({ onStaffAccess }) {
 
   const toggleWishlist = useCallback(
     (product) => {
-      setWishlistIds((current) => {
-        const saved = current.includes(product.id);
-        showToast(saved ? `${product.name} removed from your wishlist` : `${product.name} saved to your wishlist`);
-        return saved ? current.filter((id) => id !== product.id) : [...current, product.id];
-      });
+      const saved = wishlistIds.includes(product.id);
+      showToast(saved ? `${product.name} removed from your wishlist` : `${product.name} saved to your wishlist`);
+      setWishlistIds(
+        saved ? wishlistIds.filter((id) => id !== product.id) : [...wishlistIds, product.id]
+      );
     },
-    [showToast]
+    [wishlistIds, showToast]
   );
 
   const addToCart = useCallback(
@@ -212,25 +212,27 @@ export default function CustomerShop({ onStaffAccess }) {
         return false;
       }
 
-      let added = false;
-      setCart((current) => {
-        const existing = current.find((item) => item.cartKey === cartKey);
-        const already = existing ? existing.quantity : 0;
+      // The decision and the toast happen outside the state updater, so React
+      // can call the updater more than once without a double toast.
+      const existing = cart.find((item) => item.cartKey === cartKey);
+      const already = existing ? existing.quantity : 0;
 
-        if (already + quantity > available) {
-          showToast(`Only ${available} of ${product.name} (size ${size}) available.`);
-          return current;
-        }
+      if (already + quantity > available) {
+        showToast(`Only ${available} of ${product.name} (size ${size}) available.`);
+        return false;
+      }
 
-        added = true;
-        if (existing) {
-          return current.map((item) =>
+      showToast(`${product.name} added to your bag`);
+
+      if (existing) {
+        setCart(
+          cart.map((item) =>
             item.cartKey === cartKey ? { ...item, quantity: item.quantity + quantity } : item
-          );
-        }
-
-        return [
-          ...current,
+          )
+        );
+      } else {
+        setCart([
+          ...cart,
           {
             ...product,
             cartKey,
@@ -238,35 +240,36 @@ export default function CustomerShop({ onStaffAccess }) {
             selectedSize: size,
             quantity
           }
-        ];
-      });
+        ]);
+      }
 
-      if (added) showToast(`${product.name} added to your bag`);
       return true;
     },
-    [showToast]
+    [cart, showToast, setCart]
   );
 
   const changeCartQuantity = useCallback(
     (cartKey, delta) => {
-      setCart((current) =>
-        current.flatMap((item) => {
-          if (item.cartKey !== cartKey) return [item];
+      const item = cart.find((line) => line.cartKey === cartKey);
+      if (!item) return;
 
-          const next = item.quantity + delta;
-          if (next <= 0) return [];
+      const next = item.quantity + delta;
+      if (next <= 0) {
+        setCart(cart.filter((line) => line.cartKey !== cartKey));
+        return;
+      }
 
-          const available = sizeStockFor(item, item.selectedSize);
-          if (next > available) {
-            showToast(`Only ${available} of ${item.name} (size ${item.selectedSize}) available.`);
-            return [item];
-          }
+      const available = sizeStockFor(item, item.selectedSize);
+      if (next > available) {
+        showToast(`Only ${available} of ${item.name} (size ${item.selectedSize}) available.`);
+        return;
+      }
 
-          return [{ ...item, quantity: next }];
-        })
+      setCart(
+        cart.map((line) => (line.cartKey === cartKey ? { ...line, quantity: next } : line))
       );
     },
-    [showToast]
+    [cart, showToast, setCart]
   );
 
   const removeCartItem = useCallback((cartKey) => {

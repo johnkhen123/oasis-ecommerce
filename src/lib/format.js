@@ -84,7 +84,14 @@ export function orderStatusClass(status) {
 export function paymentStatusLabel(order) {
   if (!order) return { label: 'Unknown', tone: 'slate' };
   if (order.status === 'Cancelled') return { label: 'Void', tone: 'rose' };
-  if (order.payment_status === 'Settled' || order.status === 'Completed') {
+  if (order.payment_status === 'Settled') return { label: 'Settled', tone: 'emerald' };
+  // A GCash order is settled only after confirm_gcash_payment() records it.
+  // The order status alone cannot prove an e-wallet payment arrived, so a
+  // Completed but unpaid GCash order must not read as Settled.
+  if ((order.payment_method || '').toUpperCase() === 'GCASH') {
+    return { label: 'Awaiting confirmation', tone: 'amber' };
+  }
+  if (order.status === 'Completed') {
     return { label: 'Settled', tone: 'emerald' };
   }
   if ((order.payment_method || '').toUpperCase() === 'COD') {

@@ -11,7 +11,7 @@ import {
   ErrorBanner,
   buttonClass
 } from '../components/ui';
-import { formatCurrency, formatDate, formatNumber } from '../lib/format';
+import { formatCurrency, formatDate, formatNumber, toDate } from '../lib/format';
 import { csvFilename, downloadCsv } from '../lib/csv';
 import {
   customerPurchaseReportRows,
@@ -46,7 +46,7 @@ export default function Reports() {
     fetchReportData();
   }, [dateFilter]);
 
-  const fetchReportData = async () => {
+  async function fetchReportData() {
     try {
       setLoading(true);
       setLoadError('');
@@ -86,7 +86,7 @@ export default function Reports() {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   // Filter orders by date range. Cancelled orders are excluded from every
   // figure below: they are history, not sales.
@@ -127,16 +127,33 @@ export default function Reports() {
   const salesByDate = {};
   const ordersByDate = {};
   filteredOrders.forEach((ord) => {
-    const dateStr = new Date(ord.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    if (!salesByDate[dateStr]) salesByDate[dateStr] = 0;
-    salesByDate[dateStr] += Number(ord.total_amount || 0);
-    ordersByDate[dateStr] = (ordersByDate[dateStr] || 0) + 1;
+    const day = toDate(ord.created_at);
+    if (!day) return;
+    // The key carries the year, so the same month/day in two years is never
+    // merged into one point on the chart.
+    const dayKey = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(
+      day.getDate()
+    ).padStart(2, '0')}`;
+    salesByDate[dayKey] = (salesByDate[dayKey] || 0) + Number(ord.total_amount || 0);
+    ordersByDate[dayKey] = (ordersByDate[dayKey] || 0) + 1;
   });
 
-  const chartEntries = Object.entries(salesByDate).slice(-7).reverse();
+  const dayLabel = (key) => {
+    const day = toDate(`${key}T00:00:00`);
+    return day ? day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : key;
+  };
+
+  const chartEntries = Object.entries(salesByDate)
+    .sort(([a], [b]) => b.localeCompare(a))
+    .slice(0, 7);
   const chartSeries = [...chartEntries]
     .reverse()
-    .map(([date, amount]) => ({ key: date, label: date, total: amount, count: ordersByDate[date] || 0 }));
+    .map(([key, amount]) => ({
+      key,
+      label: dayLabel(key),
+      total: amount,
+      count: ordersByDate[key] || 0
+    }));
   const maxSalesValue = chartEntries.length > 0 ? Math.max(...chartEntries.map((entry) => entry[1]), 500) : 500;
 
   // Calculate Sales by Category
@@ -204,7 +221,7 @@ export default function Reports() {
         );
         return [
           order.order_number || `#${order.id}`,
-          new Date(order.created_at).toISOString(),
+          toDate(order.created_at)?.toISOString() || '',
           order.status || '',
           order.payment_method || '',
           order.customer_name || '',
@@ -241,7 +258,7 @@ export default function Reports() {
         customer.orders,
         customer.units,
         customer.revenue.toFixed(2),
-        customer.lastOrder ? new Date(customer.lastOrder).toISOString() : ''
+        toDate(customer.lastOrder)?.toISOString() || ''
       ])
     ]);
   };
@@ -351,13 +368,13 @@ export default function Reports() {
           />
         ) : chartType === 'horizontal' ? (
           <div className="space-y-3">
-            {chartEntries.map(([date, amount]) => {
+            {chartEntries.map(([day, amount]) => {
               const widthPercent = Math.max(4, (amount / maxSalesValue) * 100);
               const sharePercent = totalRevenue > 0 ? ((amount / totalRevenue) * 100).toFixed(1) : 0;
               return (
-                <div key={date} className="space-y-1.5">
+                <div key={day} className="space-y-1.5">
                   <div className="flex items-baseline justify-between gap-3 text-xs">
-                    <span className="font-medium text-ink">{date}</span>
+                    <span className="font-medium text-ink">{dayLabel(day)}</span>
                     <span className="text-muted">
                       <span className="font-medium text-ink">{formatCurrency(amount)}</span>
                       <span className="ml-1.5 text-[11px]">{sharePercent}% of revenue</span>

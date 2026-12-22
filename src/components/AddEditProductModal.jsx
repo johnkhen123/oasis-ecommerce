@@ -25,6 +25,7 @@ const PRESET_COLORS = [
 const EMPTY_FORM = {
   name: '',
   price: '',
+  cost_price: '',
   image_url: '',
   supplier_id: '',
   sku: '',
@@ -107,6 +108,7 @@ export default function AddEditProductModal({ isOpen, onClose, onSave, editingPr
       setFormData({
         name: editingProduct.name || '',
         price: editingProduct.price ?? '',
+        cost_price: editingProduct.cost_price ?? '',
         image_url: editingProduct.image_url || '',
         supplier_id: editingProduct.supplier_id ?? '',
         sku: editingProduct.sku || '',
@@ -211,6 +213,13 @@ export default function AddEditProductModal({ isOpen, onClose, onSave, editingPr
       setError('Enter a valid price (0 or more).');
       return;
     }
+    // A blank cost price is stored as NULL, which the OLAP COGS measure and
+    // the profit margin then report as a missing cost instead of a zero.
+    const costPrice = String(formData.cost_price).trim() === '' ? null : Number(formData.cost_price);
+    if (costPrice !== null && (!Number.isFinite(costPrice) || costPrice < 0)) {
+      setError('Enter a valid cost price (0 or more), or leave it blank.');
+      return;
+    }
     if (selectedCategories.length === 0) {
       setError('Select at least one category.');
       return;
@@ -255,6 +264,7 @@ export default function AddEditProductModal({ isOpen, onClose, onSave, editingPr
         ...formData,
         name: formData.name.trim(),
         price,
+        cost_price: costPrice,
         supplier_id: formData.supplier_id === '' ? null : Number(formData.supplier_id),
         sku: formData.sku.trim() || null,
         description: formData.description.trim() || null,
@@ -323,7 +333,7 @@ export default function AddEditProductModal({ isOpen, onClose, onSave, editingPr
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <label className={labelClass} htmlFor="product-price">Price (₱)</label>
             <input
@@ -337,6 +347,22 @@ export default function AddEditProductModal({ isOpen, onClose, onSave, editingPr
               placeholder="0.00"
               className={inputClass}
             />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="product-cost">Cost price (₱)</label>
+            <input
+              id="product-cost"
+              type="number"
+              step="0.01"
+              min="0"
+              value={formData.cost_price}
+              onChange={(event) => setFormData({ ...formData, cost_price: event.target.value })}
+              placeholder="Optional"
+              className={inputClass}
+            />
+            <p className="mt-1 text-[11px] leading-relaxed text-muted/80">
+              Used by COGS and profit. Leave blank when unknown.
+            </p>
           </div>
           <div>
             <label className={labelClass} htmlFor="product-stock-total">Stock total</label>
