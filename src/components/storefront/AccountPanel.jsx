@@ -576,13 +576,22 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
                   {profileData.phone && <p className="mt-0.5 text-[11px] text-muted">{profileData.phone}</p>}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setEditing((value) => !value)}
-                  className="shrink-0 border border-forest/25 px-3 py-2 text-[9px] uppercase tracking-[0.14em] text-forest transition hover:border-forest"
-                >
-                  {editing ? 'Cancel' : 'Edit'}
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="shrink-0 border border-forest/25 px-3 py-2 text-[9px] uppercase tracking-[0.14em] text-forest transition hover:border-forest"
+                  >
+                    Log out
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditing((value) => !value)}
+                    className="shrink-0 border border-forest/25 px-3 py-2 text-[9px] uppercase tracking-[0.14em] text-forest transition hover:border-forest"
+                  >
+                    {editing ? 'Cancel' : 'Edit'}
+                  </button>
+                </div>
               </div>
 
               {editing && (
