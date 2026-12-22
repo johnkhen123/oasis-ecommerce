@@ -4,7 +4,7 @@ import { useAuth } from '../../lib/auth';
 import { recoveryRedirectTo } from '../../lib/authRedirect';
 import { formatCurrency, formatDateTime, initials, paymentStatusLabel, paymentToneClass } from '../../lib/format';
 import { confirmOrderReceipt, fetchMyReviews, submitProductReview } from '../../lib/reviews';
-import { CheckIcon, CloseIcon } from './icons';
+import { CheckIcon, CloseIcon, GoogleIcon } from './icons';
 import OrderReviewTools from './OrderReviewTools';
 import OrderCancel from './OrderCancel';
 import GcashPaymentModal from './GcashPaymentModal';
@@ -77,6 +77,7 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
   const [authError, setAuthError] = useState('');
   const [authNotice, setAuthNotice] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -214,6 +215,34 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
 
     setAuthPassword('');
     setNotice('Signed in. Welcome back.');
+  };
+
+  // Google sign-in leaves the page, so the busy state stays on until the
+  // browser returns. Only a failure turns it off again.
+  const handleGoogleAuth = async () => {
+    if (googleBusy || authBusy) return;
+    setAuthError('');
+    setAuthNotice('');
+    setGoogleBusy(true);
+
+    try {
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin }
+      });
+
+      if (oauthError) {
+        setGoogleBusy(false);
+        setAuthError(
+          /provider is not enabled|unsupported provider|not enabled/i.test(oauthError.message)
+            ? 'Google sign-in is not turned on for this store yet. Use your email and password.'
+            : oauthError.message
+        );
+      }
+    } catch (oauthFailure) {
+      setGoogleBusy(false);
+      setAuthError(oauthFailure?.message || 'Google sign-in is not available right now. Please use your email and password.');
+    }
   };
 
   const handlePasswordReset = async () => {
@@ -480,10 +509,28 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
                   </p>
                 )}
 
-                <button type="submit" disabled={authBusy} className={`${BUTTON} w-full`}>
+                <button type="submit" disabled={authBusy || googleBusy} className={`${BUTTON} w-full`}>
                   {authBusy ? 'Please wait…' : authMode === 'signup' ? 'Create account' : 'Sign in'}
                 </button>
+              </form>
 
+              <div className="my-6 flex items-center gap-3">
+                <span className="h-px flex-1 bg-sand/70" />
+                <span className="text-[9px] uppercase tracking-[0.18em] text-muted">OR</span>
+                <span className="h-px flex-1 bg-sand/70" />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleGoogleAuth}
+                disabled={googleBusy || authBusy}
+                className="flex w-full items-center justify-center gap-2.5 rounded-sm border border-sand bg-white/70 px-5 py-3 text-[11px] uppercase tracking-[0.16em] text-forest transition hover:border-forest hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <GoogleIcon className="h-4 w-4" />
+                {googleBusy ? 'Opening Google…' : 'Continue with Google'}
+              </button>
+
+              <div className="mt-6 space-y-3">
                 <button
                   type="button"
                   onClick={() => {
@@ -500,13 +547,13 @@ export default function AccountPanel({ open, onClose, onProfileResolved, onRevie
                   <button
                     type="button"
                     onClick={handlePasswordReset}
-                    disabled={authBusy}
+                    disabled={authBusy || googleBusy}
                     className="w-full text-center text-[10px] uppercase tracking-[0.16em] text-muted underline underline-offset-4 hover:text-forest disabled:opacity-50"
                   >
                     Forgot your password?
                   </button>
                 )}
-              </form>
+              </div>
 
               <p className="mt-8 border-t border-sand/70 pt-4 text-[11px] leading-relaxed text-muted">
                 An account is needed to place an order. Your bag and delivery details are kept while

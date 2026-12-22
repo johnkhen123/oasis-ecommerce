@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { CHECKOUT_PENDING_KEY } from '../../lib/cart';
-import { CloseIcon } from './icons';
+import { CloseIcon, GoogleIcon } from './icons';
 import { BUTTON, FIELD, LABEL } from './styles';
 
 // The live Clothing organization. New customers join this organization through
@@ -359,7 +359,7 @@ export default function CheckoutAuthModal({
             disabled={busy}
             className="flex w-full items-center justify-center gap-2.5 border border-sand bg-white/70 px-5 py-3 text-[11px] uppercase tracking-[0.16em] text-forest transition hover:border-forest disabled:opacity-50"
           >
-            <span aria-hidden="true" className="font-display text-sm">G</span>
+            <GoogleIcon className="h-4 w-4" />
             Continue with Google
           </button>
 
