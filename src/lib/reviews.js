@@ -42,11 +42,30 @@ export async function fetchProductRatings() {
   return { ratings, available: true };
 }
 
-/** The newest published reviews for the "Notes from our customers" section. */
+const REVIEW_COLUMNS = 'id, product_id, product_name, rating, body, author_name, created_at';
+
+/**
+ * The newest published reviews for the "Notes from our customers" section.
+ *
+ * The section is public, so it must return the same rows for a visitor, the
+ * review author and any other signed-in customer. public.recent_product_reviews()
+ * reads them with the owner's rights. The view is only a fallback for a project
+ * where that function is not applied yet: the view builds on public.products,
+ * whose SELECT is manager-only, so it can return nothing when it runs with the
+ * caller's rights.
+ */
 export async function fetchRecentReviews(limit = 6) {
+  const { data: rows, error: rpcError } = await supabase.rpc('recent_product_reviews', {
+    p_limit: limit
+  });
+
+  if (!rpcError && Array.isArray(rows)) {
+    return { reviews: rows, available: true };
+  }
+
   const { data, error } = await supabase
     .from('product_reviews_public')
-    .select('id, product_id, product_name, rating, body, author_name, created_at')
+    .select(REVIEW_COLUMNS)
     .order('created_at', { ascending: false })
     .limit(limit);
 
